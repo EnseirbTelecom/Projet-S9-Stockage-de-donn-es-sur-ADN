@@ -81,16 +81,8 @@ class TestImport:
         assert body["base_count"] == 96
 
         # La séquence stockée reste décodable après restauration
-        sequence = client.get(f"/files/{body['id']}/download").text
-        from app.protections.replication_protection import ReplicationProtection
-        from app.decoders.one2one_decoder import One2OneDecoder
-
-        restored = ReplicationProtection(factor=3).restore(sequence)["output"]
-        decoded_bits = One2OneDecoder().decode(restored)
-        decoded = bytes(
-            int(decoded_bits[i:i + 8], 2) for i in range(0, len(decoded_bits), 8)
-        )
-        assert decoded.decode("utf-8") == "ABCD"
+        sequence = client.get(f"/files/{body['id']}/download").content
+        assert sequence == b"ABCD"
 
     def test_import_mecanisme_protection_inconnu(self, client):
         response = client.post(
@@ -148,21 +140,110 @@ class TestTelechargement:
 
         response = client.get(f"/files/{body['id']}/download")
         assert response.status_code == 200
-        assert response.headers["content-type"].startswith("text/plain")
+        assert response.headers["content-type"].startswith("application/octet-stream")
         assert "attachment" in response.headers["content-disposition"]
-        assert response.headers["content-disposition"].endswith('doc.txt.dna.txt"')
+        assert response.headers["content-disposition"].endswith('doc.txt"')
+        assert response.content == original.encode("utf-8")
 
-        # Le contenu téléchargé, relu depuis la base, redécode vers le fichier original.
-        from app.decoders.one2one_decoder import One2OneDecoder
+    def test_aller_retour_binaire(self, client):
+        original = bytes(range(256))
+        body = client.post(
+            "/files/import",
+            files={"file": ("data.bin", original, "application/octet-stream")},
+        ).json()
 
-        sequence = response.text
-        assert sequence == body["preview"] or len(sequence) == body["base_count"]
-        decoded_bits = One2OneDecoder().decode(sequence)
-        decoded_bytes = bytes(
-            int(decoded_bits[i:i + 8], 2) for i in range(0, len(decoded_bits), 8)
-        )
-        assert decoded_bytes.decode("utf-8") == original
+        response = client.get(f"/files/{body['id']}/download")
+        assert response.status_code == 200
+        assert response.content == original
+
+    def test_aller_retour_gray(self, client):
+        original = "Décodage Gray ✓"
+        body = client.post(
+            "/files/import",
+            params={"encoder": "gray"},
+            files={"file": ("g.txt", original.encode("utf-8"), "text/plain")},
+        ).json()
+
+        response = client.get(f"/files/{body['id']}/download")
+        assert response.status_code == 200
+        assert response.content == original.encode("utf-8")
+
+    def test_aller_retour_protection_replication(self, client):
+        original = b"ABCD"
+        body = client.post(
+            "/files/import",
+            params={"protection": "replication", "seed": 7},
+            files={"file": ("p.txt", original, "text/plain")},
+        ).json()
+
+        response = client.get(f"/files/{body['id']}/download")
+        assert response.status_code == 200
+        assert response.content == original
+
+    def test_aller_retour_gray_protection_replication(self, client):
+        original = "Protégé ✓"
+        body = client.post(
+            "/files/import",
+            params={"encoder": "gray", "protection": "replication"},
+            files={"file": ("gp.txt", original.encode("utf-8"), "text/plain")},
+        ).json()
+        assert body["base_count"] == 3 * body["bit_count"] // 2
+
+        response = client.get(f"/files/{body['id']}/download")
+        assert response.status_code == 200
+        assert response.content == original.encode("utf-8")
 
     def test_telechargement_inconnu(self, client):
         response = client.get("/files/999/download")
+        assert response.status_code == 404
+
+
+class TestRenommage:
+    def test_renommer_fichier(self, client):
+        body = client.post(
+            "/files/import", files={"file": ("ancien.txt", b"abc", "text/plain")}
+        ).json()
+
+        response = client.patch(f"/files/{body['id']}", json={"filename": "nouveau.txt"})
+        assert response.status_code == 200
+        assert response.json()["filename"] == "nouveau.txt"
+
+        listing = client.get("/files").json()
+        assert listing[0]["filename"] == "nouveau.txt"
+
+    def test_renommage_nom_reflete_dans_telechargement(self, client):
+        body = client.post(
+            "/files/import", files={"file": ("a.txt", b"abc", "text/plain")}
+        ).json()
+        client.patch(f"/files/{body['id']}", json={"filename": "b.txt"})
+        disposition = client.get(f"/files/{body['id']}/download").headers["content-disposition"]
+        assert disposition.endswith('b.txt"')
+
+    def test_renommer_nom_vide_refuse(self, client):
+        body = client.post(
+            "/files/import", files={"file": ("a.txt", b"abc", "text/plain")}
+        ).json()
+        response = client.patch(f"/files/{body['id']}", json={"filename": "   "})
+        assert response.status_code == 400
+
+    def test_renommer_inconnu(self, client):
+        response = client.patch("/files/999", json={"filename": "x.txt"})
+        assert response.status_code == 404
+
+
+class TestSuppression:
+    def test_supprimer_fichier(self, client):
+        body = client.post(
+            "/files/import", files={"file": ("a.txt", b"abc", "text/plain")}
+        ).json()
+
+        response = client.delete(f"/files/{body['id']}")
+        assert response.status_code == 200
+        assert response.json() == {"deleted": True, "id": body["id"]}
+
+        assert client.get("/files").json() == []
+        assert client.get(f"/files/{body['id']}/download").status_code == 404
+
+    def test_supprimer_inconnu(self, client):
+        response = client.delete("/files/999")
         assert response.status_code == 404

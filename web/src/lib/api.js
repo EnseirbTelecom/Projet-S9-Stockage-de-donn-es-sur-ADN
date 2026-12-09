@@ -92,6 +92,19 @@ export function fetchDnaFiles() {
   return request('/files');
 }
 
+export function renameDnaFile(id, filename) {
+  return request(`/files/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ filename }),
+  });
+}
+
+export function deleteDnaFile(id) {
+  return request(`/files/${id}`, {
+    method: 'DELETE',
+  });
+}
+
 export function dnaFileDownloadUrl(id) {
   return `${API_BASE}/files/${id}/download`;
 }

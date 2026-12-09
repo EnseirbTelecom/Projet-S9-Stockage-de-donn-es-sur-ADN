@@ -1,6 +1,11 @@
 import { useEffect, useState } from 'react';
-import { importDnaFile, fetchDnaFiles, dnaFileDownloadUrl } from '../lib/api';
-import { DnaBlock } from './DataViews';
+import {
+  importDnaFile,
+  fetchDnaFiles,
+  dnaFileDownloadUrl,
+  renameDnaFile,
+  deleteDnaFile,
+} from '../lib/api';
 
 function formatBytes(size) {
   if (size < 1024) return `${size} o`;
@@ -11,16 +16,26 @@ function formatSizeBases(count) {
   return count.toLocaleString('fr-FR');
 }
 
+function formatDate(iso) {
+  if (!iso) return '—';
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString('fr-FR');
+}
+
 export default function ImportPanel() {
   const [file, setFile] = useState(null);
   const [seed, setSeed] = useState('');
-  const [encoder, setEncoder] = useState('one2one');
+  const [encoder, setEncoder] = useState('gray');
   const [protection, setProtection] = useState('');
   const [showDevOptions, setShowDevOptions] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [result, setResult] = useState(null);
   const [stored, setStored] = useState([]);
   const [error, setError] = useState(null);
+  const [openMenuId, setOpenMenuId] = useState(null);
+  const [renamingId, setRenamingId] = useState(null);
+  const [renameValue, setRenameValue] = useState('');
+  const [busyId, setBusyId] = useState(null);
+  const [actionError, setActionError] = useState(null);
 
   const refreshStored = () => {
     fetchDnaFiles()
@@ -32,6 +47,60 @@ export default function ImportPanel() {
     refreshStored();
   }, []);
 
+  // Ferme le menu à points quand on clique en dehors.
+  useEffect(() => {
+    if (openMenuId === null) return undefined;
+    const close = () => setOpenMenuId(null);
+    document.addEventListener('click', close);
+    return () => document.removeEventListener('click', close);
+  }, [openMenuId]);
+
+  const startRename = (item) => {
+    setOpenMenuId(null);
+    setActionError(null);
+    setRenamingId(item.id);
+    setRenameValue(item.filename);
+  };
+
+  const cancelRename = () => {
+    setRenamingId(null);
+    setRenameValue('');
+  };
+
+  const confirmRename = async (item) => {
+    const filename = renameValue.trim();
+    if (!filename || filename === item.filename) {
+      cancelRename();
+      return;
+    }
+    setBusyId(item.id);
+    setActionError(null);
+    try {
+      const updated = await renameDnaFile(item.id, filename);
+      setStored((files) => files.map((f) => (f.id === item.id ? updated : f)));
+      cancelRename();
+    } catch (e) {
+      setActionError(e.message);
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const confirmDelete = async (item) => {
+    setOpenMenuId(null);
+    if (!window.confirm(`Supprimer définitivement « ${item.filename} » ?`)) return;
+    setBusyId(item.id);
+    setActionError(null);
+    try {
+      await deleteDnaFile(item.id);
+      setStored((files) => files.filter((f) => f.id !== item.id));
+    } catch (e) {
+      setActionError(e.message);
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   const canImport = file && !loading;
 
   const submit = async (event) => {
@@ -41,16 +110,14 @@ export default function ImportPanel() {
     setLoading(true);
     setError(null);
     try {
-      const data = await importDnaFile(file, {
+      await importDnaFile(file, {
         encoder,
         protection,
         seed: seed.trim(),
       });
-      setResult(data);
       refreshStored();
     } catch (e) {
       setError(e.message);
-      setResult(null);
     } finally {
       setLoading(false);
     }
@@ -85,7 +152,7 @@ export default function ImportPanel() {
               <span className="field-label">Encodeur</span>
               <select value={encoder} onChange={(e) => setEncoder(e.target.value)}>
                 <option value="one2one">One2One — 1 bit → 1 base</option>
-                <option value="gray">Gray — 2 bits → 1 base</option>
+                <option value="gray">Mapping de Gray</option>
               </select>
             </label>
 
@@ -132,79 +199,100 @@ export default function ImportPanel() {
 
       {error && <div className="banner banner-error">{error}</div>}
 
-      {result && (
-        <div className="import-result">
-          <header className="import-result-header">
-            <h3>Séquence ADN générée : {result.filename}</h3>
-            <a
-              className="btn-primary"
-              href={dnaFileDownloadUrl(result.id)}
-              download
-            >
-              Télécharger le fichier ADN
-            </a>
-          </header>
-
-          <div className="stats-grid">
-            <div className="stat-item">
-              <span className="stat-value">{formatBytes(result.byte_size)}</span>
-              <span className="stat-label">Fichier original</span>
-            </div>
-            <div className="stat-item">
-              <span className="stat-value">{formatSizeBases(result.bit_count)}</span>
-              <span className="stat-label">Bits encodés</span>
-            </div>
-            <div className="stat-item">
-              <span className="stat-value">{formatSizeBases(result.base_count)}</span>
-              <span className="stat-label">Bases stockées</span>
-            </div>
-            <div className="stat-item">
-              <span className="stat-value">{result.encoder}</span>
-              <span className="stat-label">Encodeur</span>
-            </div>
-            <div className="stat-item">
-              <span className="stat-value">{result.protection ?? '—'}</span>
-              <span className="stat-label">Protection</span>
-            </div>
-            <div className="stat-item">
-              <span className="stat-value">{result.seed ?? '—'}</span>
-              <span className="stat-label">Graine utilisée</span>
-            </div>
-          </div>
-
-          <p className="seed-note">
-            Empreinte SHA-256 du fichier original : <code>{result.sha256}</code>
-          </p>
-
-          <h4>Aperçu de la séquence</h4>
-          <DnaBlock value={result.preview} />
-          {result.preview_truncated && (
-            <p className="dna-truncated">
-              Aperçu limité aux {result.preview.length} premières bases sur{' '}
-              {formatSizeBases(result.base_count)}.
-            </p>
-          )}
-        </div>
-      )}
-
       <div className="stored-files">
         <h3>Fichiers ADN stockés en base</h3>
         {stored.length === 0 ? (
           <p className="stored-empty">Aucun fichier pour l'instant : importez-en un ci-dessus.</p>
         ) : (
-          <ul className="stored-list">
-            {stored.map((item) => (
-              <li key={item.id}>
-                <span className="stored-name">{item.filename}</span>
-                <span className="stored-meta">
-                  {formatSizeBases(item.base_count)} bases · encodeur {item.encoder}
-                </span>
-                <a className="btn-secondary" href={dnaFileDownloadUrl(item.id)} download>
-                  Télécharger
-                </a>
+          <>
+            {actionError && <div className="banner banner-error">{actionError}</div>}
+            <ul className="stored-list">
+              <li className="stored-header" aria-hidden="true">
+                <span>Nom</span>
+                <span>Taille</span>
+                <span>Bases</span>
+                <span>Date d'ajout</span>
+                <span />
               </li>
-            ))}
-          </ul>
+              {stored.map((item) => (
+                <li key={item.id} className={busyId === item.id ? 'stored-busy' : ''}>
+                  {renamingId === item.id ? (
+                    <form
+                      className="rename-form"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        confirmRename(item);
+                      }}
+                    >
+                      <input
+                        className="rename-input"
+                        value={renameValue}
+                        autoFocus
+                        onChange={(e) => setRenameValue(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Escape') cancelRename();
+                        }}
+                      />
+                      <button type="submit" className="btn-secondary" disabled={busyId === item.id}>
+                        Valider
+                      </button>
+                      <button type="button" className="btn-secondary" onClick={cancelRename}>
+                        Annuler
+                      </button>
+                    </form>
+                  ) : (
+                    <>
+                      <span className="stored-name" title={item.filename}>{item.filename}</span>
+                      <span className="stored-cell">{formatBytes(item.byte_size)}</span>
+                      <span className="stored-cell">{formatSizeBases(item.base_count)}</span>
+                      <span className="stored-cell">{formatDate(item.created_at)}</span>
+                      <div className="stored-actions">
+                        <button
+                          type="button"
+                          className="kebab-button"
+                          aria-label={`Actions pour ${item.filename}`}
+                          aria-expanded={openMenuId === item.id}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setOpenMenuId(openMenuId === item.id ? null : item.id);
+                          }}
+                        >
+                          ⋮
+                        </button>
+                        {openMenuId === item.id && (
+                          <div className="kebab-menu" onClick={(e) => e.stopPropagation()}>
+                            <a
+                              className="kebab-item"
+                              href={dnaFileDownloadUrl(item.id)}
+                              download
+                              onClick={() => setOpenMenuId(null)}
+                            >
+                              Télécharger
+                            </a>
+                            <button
+                              type="button"
+                              className="kebab-item"
+                              onClick={() => startRename(item)}
+                            >
+                              Renommer
+                            </button>
+                            <button
+                              type="button"
+                              className="kebab-item kebab-danger"
+                              disabled={busyId === item.id}
+                              onClick={() => confirmDelete(item)}
+                            >
+                              Supprimer
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    </>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </>
         )}
       </div>
     </section>
