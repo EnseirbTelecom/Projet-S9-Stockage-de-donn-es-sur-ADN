@@ -218,3 +218,19 @@ Une Pull Request ne doit être fusionnée que si les trois jobs sont verts.
 La documentation détaillée de la CI (fonctionnement, suivi des résultats sur
 GitHub, erreurs fréquentes, règles pour les collaborateurs) se trouve dans
 [`docs/CI.md`](docs/CI.md).
+## 7. Protection LDPC + marqueurs (`bcjr_ldpc`)
+
+Protection adaptée aux canaux à insertions, suppressions et substitutions (par exemple `modele1`).
+
+- **`protect`** : la séquence, précédée d'un en-tête de 32 bits donnant sa longueur, est convertie en bits (A = 00, C = 01, G = 10, T = 11), découpée en blocs, encodée par un code LDPC régulier (matrice construite par l'algorithme PEG), brouillée par un LFSR (1 + x¹⁴ + x¹⁵), puis un marqueur `A` est inséré toutes les `nd` bases.
+- **`restore`** : un décodeur BCJR suit la dérive du brin (insertions − suppressions) grâce aux marqueurs et donne la probabilité de chaque base ; ces probabilités sont converties en LLR, puis corrigées par propagation de croyance. La sortie contient aussi `failed_blocks`, la liste des blocs que le décodeur LDPC n'a pas pu corriger.
+
+| Paramètre | Défaut | Rôle |
+|---|---|---|
+| `n` | 1200 | longueur du mot de code LDPC en bits (pair, multiple de `dc`, et `n/2` multiple de `nd`) |
+| `dc` | 6 | degré des nœuds de parité (rendement ≈ 1 − 3/`dc`, soit 1/2 par défaut) |
+| `nd` | 10 | nombre de bases de données entre deux marqueurs |
+| `pi`, `pd`, `pts` | 0.01 | probabilités d'insertion, de suppression et de substitution supposées par le décodeur BCJR |
+| `nb_it` | 50 | nombre maximal d'itérations du décodeur LDPC |
+
+Dans `/communication/run`, la restauration reçoit automatiquement les paramètres du canal choisi (`pi`, `pd`, `pts`, ou `error_rate` pour le canal à substitutions), afin que le décodeur BCJR utilise le même modèle que le canal. La bibliothèque `numpy` est ajoutée à `api/requirements.txt`.
