@@ -104,6 +104,19 @@ class TestEndpointProtection:
         assert body["output"] == "AC"
         assert body["corrections"][0]["corrected"] == "A"
 
+    def test_protection_bcjr_ldpc_aller_retour(self, client, sequence):
+        protege = client.get(
+            "/tests/protection",
+            params={"sequence": sequence, "mode": "protect", "strategy": "bcjr_ldpc"},
+        )
+        assert protege.status_code == 200
+        restaure = client.get(
+            "/tests/protection",
+            params={"sequence": protege.json()["output"], "mode": "restore", "strategy": "bcjr_ldpc"},
+        )
+        assert restaure.status_code == 200
+        assert restaure.json()["output"] == sequence
+
     def test_mode_inconnu(self, client, sequence):
         response = client.get("/tests/protection", params={"sequence": sequence, "mode": "bruit"})
         assert response.status_code == 400
@@ -161,6 +174,23 @@ class TestCommunicationComplete:
         step_ids = [step["id"] for step in body["steps"]]
         assert "restore" in step_ids
         assert "result" in step_ids
+
+    def test_chaine_bcjr_ldpc_corrige_les_indels(self, client):
+        response = self.run_(
+            client,
+            message="Stockage ADN",
+            channel="modele1",
+            protection="bcjr_ldpc",
+            pts=0.01,
+            pi=0.01,
+            pd=0.01,
+            seed=1,
+        )
+        assert response.status_code == 200
+        body = response.json()
+        channel_step = next(step for step in body["steps"] if step["id"] == "channel")
+        assert channel_step["errors"]
+        assert body["integrity"] is True
 
     def test_chaine_avec_protection_bas_taux(self, client):
         response = self.run_(client, error_rate=0.05, seed=1234)
