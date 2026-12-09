@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session
 from app.database import DnaFile, get_db
 from app.encoders.gray_encoder import GrayEncoder
 from app.encoders.one2one_encoder import One2OneEncoder
-from app.protections.replication_protection import ReplicationProtection
+from app.catalog import build_strategy
 from app.wrappers.encode import EncodeWrapper
 from app.wrappers.protection import ProtectionWrapper
 
@@ -42,10 +42,8 @@ def _build_encoder(slug: str, seed: int | None):
 
 
 def _build_protection(slug: str):
-    """Sélection du mécanisme de protection ('replication' actuellement)."""
-    if slug == "replication":
-        return ReplicationProtection(factor=3)
-    raise ValueError(f"Mécanisme de protection '{slug}' inconnu. Choix possibles : replication.")
+    """Sélection du mécanisme de protection via le registre `REGISTRY`."""
+    return build_strategy("protection", slug, factor=3)
 
 
 def _bits_from_bytes(data: bytes) -> str:
@@ -56,7 +54,7 @@ def _bits_from_bytes(data: bytes) -> str:
 async def import_file(
     file: UploadFile,
     encoder: str = Query("one2one", description="Slug de l'encodeur (one2one, gray)."),
-    protection: str = Query("", description="Mécanisme de protection ('replication') ou vide."),
+    protection: str = Query("", description="Mécanisme de protection ('replication', 'bcjr_ldpc') ou vide."),
     seed: int | None = Query(None, description="Graine aléatoire (reproductibilité)."),
     db: Session = Depends(get_db),
 ):

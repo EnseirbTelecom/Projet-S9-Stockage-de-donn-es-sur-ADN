@@ -119,7 +119,7 @@ export default function StepDetail({ step }) {
 
       {isRestore && (
         <div className="event-section">
-          <h4>Corrections appliquées par vote majoritaire</h4>
+          <h4>Corrections appliquées</h4>
           {step.corrections.length > 0 ? (
             <ErrorTable
               items={step.corrections}

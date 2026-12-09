@@ -92,6 +92,28 @@ class TestImport:
         )
         assert decoded.decode("utf-8") == "ABCD"
 
+    def test_import_protection_bcjr_ldpc(self, client):
+        files = {"file": ("b.txt", b"ABCD", "text/plain")}
+        body = client.post(
+            "/files/import",
+            params={"protection": "bcjr_ldpc", "seed": 7},
+            files=files,
+        ).json()
+        # one2one : 32 bases + en-tete, un seul bloc LDPC de 600 bases + 60 marqueurs
+        assert body["protection"] == "bcjr_ldpc"
+        assert body["base_count"] == 660
+
+        sequence = client.get(f"/files/{body['id']}/download").text
+        from app.protections.bcjr_ldpc_protection import BcjrLdpcProtection
+        from app.decoders.one2one_decoder import One2OneDecoder
+
+        restored = BcjrLdpcProtection().restore(sequence)["output"]
+        decoded_bits = One2OneDecoder().decode(restored)
+        decoded = bytes(
+            int(decoded_bits[i:i + 8], 2) for i in range(0, len(decoded_bits), 8)
+        )
+        assert decoded.decode("utf-8") == "ABCD"
+
     def test_import_mecanisme_protection_inconnu(self, client):
         response = client.post(
             "/files/import",

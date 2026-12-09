@@ -27,7 +27,7 @@ class BcjrLdpcProtection(BaseProtection):
     slug = "bcjr_ldpc"
     name = "LDPC + marqueurs (décodage BCJR)"
     description = (
-        "Ajoute un code correcteur LDPC et un marqueur A tous les nd bases. "
+        "Ajoute un code correcteur LDPC et un marqueur A à intervalles réguliers (toutes les 10 bases par défaut). "
         "À la réception, un décodeur BCJR utilise les marqueurs pour retrouver "
         "l'alignement malgré les insertions et suppressions, puis le décodeur "
         "LDPC corrige les erreurs restantes (substitutions et bases douteuses)."
@@ -111,19 +111,18 @@ class BcjrLdpcProtection(BaseProtection):
 
     def protect(self, data: str) -> str:
         self.verifier(data)
-        bits = [int(b) for b in format(len(data), f"0{TAILLE_ENTETE}b")]
-        for base in data:
-            v = BASES.index(base)
-            bits += [v >> 1, v & 1]
+        entete = np.array([int(b) for b in format(len(data), f"0{TAILLE_ENTETE}b")], dtype=np.uint8)
+        valeurs = np.frombuffer(data.encode("ascii"), dtype=np.uint8)
+        valeurs = np.searchsorted(np.frombuffer(b"ACGT", dtype=np.uint8), valeurs)
+        bits = np.concatenate([entete, np.stack([valeurs >> 1, valeurs & 1], axis=1).ravel()]).astype(np.uint8)
         nb_blocs = max(1, math.ceil(len(bits) / self.k))
-        bits = np.array(bits + [0] * (nb_blocs * self.k - len(bits)), dtype=np.uint8)
+        bits = np.concatenate([bits, np.zeros(nb_blocs * self.k - len(bits), dtype=np.uint8)])
 
-        nuc = ""
-        for b in range(nb_blocs):
-            mot = (bits[b * self.k:(b + 1) * self.k].astype(int) @ self.G) % 2
-            mot = mot.astype(np.uint8) ^ self.s
-            nuc += "".join(BASES[2 * mot[i] + mot[i + 1]] for i in range(0, self.n, 2))
-        return self.ajouter_marqueurs(nuc)
+        mots = (bits.reshape(nb_blocs, self.k).astype(np.float32) @ self.G.astype(np.float32)) % 2
+        mots = mots.astype(np.uint8) ^ self.s
+        symboles = (2 * mots[:, 0::2] + mots[:, 1::2]).ravel()
+        nuc = np.array(list(BASES))[symboles]
+        return self.ajouter_marqueurs("".join(nuc))
 
     def restore(self, data: str) -> dict:
         self.verifier(data)

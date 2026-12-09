@@ -94,6 +94,7 @@ export default function ImportPanel() {
               <select value={protection} onChange={(e) => setProtection(e.target.value)}>
                 <option value="">Aucune</option>
                 <option value="replication">Réplication ×3</option>
+                <option value="bcjr_ldpc">LDPC + marqueurs (décodage BCJR)</option>
               </select>
             </label>
 
