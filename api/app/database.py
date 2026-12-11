@@ -38,6 +38,8 @@ class DnaFile(Base):
     encoder: Mapped[str] = mapped_column(String(64), nullable=False)
     seed: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     sequence: Mapped[str] = mapped_column(Text, nullable=False)
+    # Aperçu court persisté (20 premières bases) pour l'affichage en liste.
+    short_sequence: Mapped[str] = mapped_column(String(20), nullable=False, default="")
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,

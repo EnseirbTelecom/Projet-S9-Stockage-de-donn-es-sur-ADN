@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { DnaBlock } from './DataViews';
 
 const SAMPLE_MESSAGES = ['Bonjour, monde !', 'ADN vs SILICIUM', 'Projet S9', 'ATCG-2024'];
 
@@ -25,7 +26,27 @@ function StrategySelect({ label, items, value, onChange }) {
   );
 }
 
-export default function ControlPanel({ catalog, onRun, loading }) {
+// Récupère la séquence ADN émise (protégée le cas échéant) depuis le
+// dernier résultat de transmission : c'est elle qui est téléchargeable.
+export function extractEmittedSequence(result) {
+  if (!result?.steps) return null;
+  const protectStep = result.steps.find((step) => step.id === 'protect');
+  if (protectStep) return protectStep.output;
+  const encodeStep = result.steps.find((step) => step.id === 'encode');
+  return encodeStep ? encodeStep.output : null;
+}
+
+function downloadSequence(sequence, filename) {
+  const blob = new Blob([sequence], { type: 'text/plain;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+export default function ControlPanel({ catalog, onRun, loading, result }) {
   const [message, setMessage] = useState('Bonjour, monde !');
   const [channelParameters, setChannelParameters] = useState({});
   const [protection, setProtection] = useState('');
@@ -63,6 +84,9 @@ export default function ControlPanel({ catalog, onRun, loading }) {
   const validChannelParameters = probabilityTotal <= 1;
   const canRun = message.trim().length > 0 && !loading && validChannelParameters;
 
+  const sequence = extractEmittedSequence(result);
+  const dnaFilename = `${(message.trim() || 'adn').replace(/[^\w.-]+/g, '_').slice(0, 40) || 'adn'}.dna.txt`;
+
   const submit = (event) => {
     event.preventDefault();
     if (canRun) {
@@ -81,9 +105,10 @@ export default function ControlPanel({ catalog, onRun, loading }) {
 
   return (
     <form className="card control-panel" onSubmit={submit}>
-      <div className="control-row">
+      <section className="control-section">
+        <h3>Message au départ</h3>
         <label className="field field-message">
-          <span className="field-label">Message à transmettre (max 64 caractères)</span>
+          <span className="field-label">Texte à encoder (max 64 caractères)</span>
           <textarea
             value={message}
             maxLength={64}
@@ -100,67 +125,109 @@ export default function ControlPanel({ catalog, onRun, loading }) {
             ))}
           </span>
         </label>
-      </div>
+      </section>
 
-      <div className="control-row controls-inline">
-        <StrategySelect
-          label="Conversion : Binaire -> ADN"
-          items={catalog?.encoder}
-          value={encoder}
-          onChange={setEncoder}
-        />
-        <StrategySelect
-          label="Conversion : ADN -> Binaire"
-          items={catalog?.decoder}
-          value={decoder}
-          onChange={setDecoder}
-        />
-        <StrategySelect
-          label="Canal de transmission"
-          items={catalog?.channel}
-          value={channel}
-          onChange={setChannel}
-        />
-        <label className="field field-strategy">
-          <span className="field-label">Protection</span>
-          <select
-            value={protection}
-            onChange={(e) => setProtection(e.target.value)}
-            disabled={!catalog?.protection?.length}
-          >
-            <option value={NONE_PROTECTION}>Aucune protection</option>
-            {catalog?.protection?.map((item) => (
-              <option
-                key={item.slug}
-                value={item.slug}
-                title={item.description}
-              >
-                {item.name}
-              </option>
+      <section className="control-section">
+        <h3>Encodage et protection</h3>
+        <div className="controls-inline">
+          <StrategySelect
+            label="Conversion : Binaire -> ADN"
+            items={catalog?.encoder}
+            value={encoder}
+            onChange={setEncoder}
+          />
+          <label className="field field-strategy">
+            <span className="field-label">Protection</span>
+            <select
+              value={protection}
+              onChange={(e) => setProtection(e.target.value)}
+              disabled={!catalog?.protection?.length}
+            >
+              <option value={NONE_PROTECTION}>Aucune protection</option>
+              {catalog?.protection?.map((item) => (
+                <option
+                  key={item.slug}
+                  value={item.slug}
+                  title={item.description}
+                >
+                  {item.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="field field-seed">
+            <span className="field-label">Graine aléatoire (reproductibilité)</span>
+            <input
+              type="number"
+              value={seed}
+              placeholder="aléatoire"
+              onChange={(e) => setSeed(e.target.value)}
+            />
+          </label>
+        </div>
+      </section>
+
+      <section className="control-section">
+        <h3>Fichier ADN</h3>
+        <p className="control-note">
+          Séquence encodée (avec sa protection le cas échéant), téléchargeable comme depuis
+          l'accueil — elle n'est pas enregistrée en base de données.
+        </p>
+        {sequence ? (
+          <div className="dna-download">
+            <DnaBlock value={sequence} />
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={() => downloadSequence(sequence, dnaFilename)}
+            >
+              Télécharger le fichier ADN
+            </button>
+          </div>
+        ) : (
+          <p className="control-note">
+            Lancez une transmission pour générer la séquence ADN.
+          </p>
+        )}
+      </section>
+
+      <section className="control-section">
+        <h3>Canal de transmission et décodage</h3>
+        <div className="controls-inline">
+          <StrategySelect
+            label="Canal de transmission"
+            items={catalog?.channel}
+            value={channel}
+            onChange={setChannel}
+          />
+          <StrategySelect
+            label="Conversion : ADN -> Binaire"
+            items={catalog?.decoder}
+            value={decoder}
+            onChange={setDecoder}
+          />
+        </div>
+
+        <div className="controls-inline">
+          {Object.entries(selectedChannel?.parameters ?? {})
+            .filter(([name]) => name !== 'seed')
+            .map(([name, parameter]) => (
+              <label className="field field-parameter" key={name}>
+                <span className="field-label">{parameter.label ?? name}</span>
+                <input
+                  type="number"
+                  min={parameter.min}
+                  max={parameter.max}
+                  step={parameter.type === 'integer' ? 1 : 0.01}
+                  value={channelParameters[name] ?? parameter.default ?? ''}
+                  onChange={(event) => setChannelParameters((current) => ({
+                    ...current,
+                    [name]: Number(event.target.value),
+                  }))}
+                />
+              </label>
             ))}
-          </select>
-        </label>
-      </div>
-
-      <div className="control-row controls-inline">
-        {Object.entries(selectedChannel?.parameters ?? {})
-          .filter(([name]) => name !== 'seed')
-          .map(([name, parameter]) => (
-            <label className="field field-parameter" key={name}>
-              <span className="field-label">{parameter.label ?? name}</span>
-              <input
-                type="number"
-                min={parameter.min}
-                max={parameter.max}
-                step={parameter.type === 'integer' ? 1 : 0.01}
-                value={channelParameters[name] ?? parameter.default ?? ''}
-                onChange={(event) => setChannelParameters((current) => ({
-                  ...current,
-                  [name]: Number(event.target.value),
-                }))}
-              />
-            </label>
-          ))}
+        </div>
 
         {!validChannelParameters && (
           <span className="field-validation" role="alert">
@@ -168,20 +235,10 @@ export default function ControlPanel({ catalog, onRun, loading }) {
           </span>
         )}
 
-        <label className="field field-seed">
-          <span className="field-label">Graine aléatoire (reproductibilité)</span>
-          <input
-            type="number"
-            value={seed}
-            placeholder="aléatoire"
-            onChange={(e) => setSeed(e.target.value)}
-          />
-        </label>
-
         <button type="submit" className="btn-primary" disabled={!canRun}>
           {loading ? 'Transmission en cours...' : 'Lancer la transmission'}
         </button>
-      </div>
+      </section>
     </form>
   );
 }

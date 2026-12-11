@@ -91,7 +91,7 @@ export default function DemoPage({ catalog }) {
 
   return (
     <>
-      <ControlPanel catalog={catalog} onRun={start} loading={loading} />
+      <ControlPanel catalog={catalog} onRun={start} loading={loading} result={result} />
 
       {error && <div className="banner banner-error">{error}</div>}
 
