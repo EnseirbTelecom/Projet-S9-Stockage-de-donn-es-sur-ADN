@@ -48,6 +48,7 @@ class TestImport:
         assert body["encoder"] == "one2one"
         assert len(body["sha256"]) == 64
         assert all(base in "ATCG" for base in body["preview"])
+        assert len(body["short_sequence"]) == 20
 
     def test_import_binaire(self, client):
         data = bytes(range(256))
@@ -129,6 +130,45 @@ class TestListe:
         assert len(body) == 2
         assert body[0]["filename"] == "b.txt"
         assert "sequence" not in body[0]
+
+    def test_liste_contient_short_sequence(self, client):
+        data = b"0123456789abcdef" * 32  # 512 octets -> 4096 bits -> 4096 bases
+        client.post("/files/import", files={"file": ("long.bin", data, "application/octet-stream")})
+        body = client.get("/files").json()
+
+        assert "short_sequence" in body[0]
+        assert len(body[0]["short_sequence"]) == 20
+        assert all(base in "ATCG" for base in body[0]["short_sequence"])
+
+        # Cohérence avec la séquence complète servie par /sequence
+        complete = client.get(f"/files/{body[0]['id']}/sequence").text
+        assert body[0]["short_sequence"] == complete[:20]
+
+
+class TestSequence:
+    def test_sequence_brute(self, client):
+        body = client.post(
+            "/files/import", files={"file": ("a.txt", b"abc", "text/plain")}
+        ).json()
+
+        response = client.get(f"/files/{body['id']}/sequence")
+        assert response.status_code == 200
+        sequence = response.text
+        assert len(sequence) == body["base_count"] == body["bit_count"]
+        assert all(base in "ATCG" for base in sequence)
+
+    def test_sequence_preview(self, client):
+        body = client.post(
+            "/files/import", files={"file": ("a.txt", b"abcdefgh", "text/plain")}
+        ).json()
+
+        response = client.get(f"/files/{body['id']}/sequence", params={"preview": 10})
+        assert response.status_code == 200
+        assert len(response.text) == 10
+
+    def test_sequence_inconnu(self, client):
+        response = client.get("/files/999/sequence")
+        assert response.status_code == 404
 
 
 class TestTelechargement:

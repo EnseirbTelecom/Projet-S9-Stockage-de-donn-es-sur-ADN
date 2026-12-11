@@ -12,5 +12,6 @@ CREATE TABLE IF NOT EXISTS dna_files (
     encoder     VARCHAR(64)  NOT NULL,
     seed        BIGINT,
     sequence    TEXT         NOT NULL,
+    short_sequence VARCHAR(20) NOT NULL DEFAULT '',
     created_at  TIMESTAMPTZ  NOT NULL DEFAULT now()
 );

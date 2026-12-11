@@ -4,6 +4,8 @@
   contenu binaire en séquence ADN via le registre des encodeurs, puis
   enregistrement en base de données.
 - `GET /files`          : liste des imports déjà stockés.
+- `GET /files/{id}/sequence` : séquence ADN brute stockée en base
+  (paramètre `preview` pour la tronquer).
 - `GET /files/{id}/download` : téléchargement du fichier original, décodé
   depuis la séquence ADN relue en base (canal à probabilité d'erreur nulle).
 
@@ -33,6 +35,7 @@ router = APIRouter(prefix="/files", tags=["Fichiers ADN"])
 MAX_FILE_SIZE = 512 * 1024  # octets : 1 bit -> 1 base avec l'encodeur one2one
 PREVIEW_BASES = 120
 MAX_FILENAME_LENGTH = 255
+SHORT_SEQUENCE_LENGTH = 20
 
 
 class FileRename(BaseModel):
@@ -105,6 +108,7 @@ async def import_file(
         encoder=encoder,
         seed=seed,
         sequence=stored,
+        short_sequence=stored[:SHORT_SEQUENCE_LENGTH],
     )
     db.add(record)
     db.commit()
@@ -121,6 +125,7 @@ async def import_file(
         "seed": record.seed,
         "sha256": record.sha256,
         "created_at": record.created_at.isoformat() if record.created_at else None,
+        "short_sequence": record.short_sequence,
         "preview": dna[:PREVIEW_BASES],
         "preview_truncated": len(dna) > PREVIEW_BASES,
     }
@@ -135,6 +140,7 @@ def _serialize_file(record: DnaFile) -> dict:
         "base_count": record.base_count,
         "encoder": record.encoder,
         "created_at": record.created_at.isoformat() if record.created_at else None,
+        "short_sequence": record.short_sequence,
     }
 
 
@@ -180,6 +186,27 @@ def delete_file(file_id: int, db: Session = Depends(get_db)):
     db.delete(record)
     db.commit()
     return {"deleted": True, "id": file_id}
+
+
+@router.get("/{file_id}/sequence")
+def get_sequence(
+    file_id: int,
+    preview: int | None = Query(None, ge=1, description="Limite le nombre de bases renvoyées."),
+    db: Session = Depends(get_db),
+):
+    """Renvoie la séquence ADN brute stockée en base (texte A/T/C/G)."""
+    record = db.get(DnaFile, file_id)
+    if record is None:
+        raise HTTPException(status_code=404, detail="Fichier ADN introuvable.")
+
+    sequence = record.sequence
+    if preview is not None:
+        sequence = sequence[:preview]
+
+    return Response(
+        content=sequence,
+        media_type="text/plain; charset=utf-8",
+    )
 
 
 @router.get("/{file_id}/download")

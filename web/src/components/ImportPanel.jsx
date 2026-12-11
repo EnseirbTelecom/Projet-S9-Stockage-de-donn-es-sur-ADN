@@ -24,10 +24,6 @@ function formatDate(iso) {
 
 export default function ImportPanel() {
   const [file, setFile] = useState(null);
-  const [seed, setSeed] = useState('');
-  const [encoder, setEncoder] = useState('gray');
-  const [protection, setProtection] = useState('');
-  const [showDevOptions, setShowDevOptions] = useState(false);
   const [loading, setLoading] = useState(false);
   const [stored, setStored] = useState([]);
   const [error, setError] = useState(null);
@@ -110,11 +106,7 @@ export default function ImportPanel() {
     setLoading(true);
     setError(null);
     try {
-      await importDnaFile(file, {
-        encoder,
-        protection,
-        seed: seed.trim(),
-      });
+      await importDnaFile(file);
       refreshStored();
     } catch (e) {
       setError(e.message);
@@ -129,7 +121,8 @@ export default function ImportPanel() {
       <p className="import-intro">
         Importez un fichier : son contenu binaire est converti en bits (UTF-8, 8 bits par octet)
         puis encodé en bases azotées par l'API, et la séquence ADN obtenue est enregistrée en base
-        de données. Le fichier ADN reste téléchargeable à tout moment.
+        de données. Le fichier ADN reste téléchargeable à tout moment. Pour choisir l'encodeur, la
+        protection ou le canal, utilisez la page <a href="#demo">Chaîne de transmission</a>.
       </p>
 
       <form className="import-form" onSubmit={submit}>
@@ -145,52 +138,6 @@ export default function ImportPanel() {
             </span>
           )}
         </label>
-
-        {showDevOptions ? (
-          <div className="dev-options">
-            <label className="field">
-              <span className="field-label">Encodeur</span>
-              <select value={encoder} onChange={(e) => setEncoder(e.target.value)}>
-                <option value="one2one">One2One — 1 bit → 1 base</option>
-                <option value="gray">Mapping de Gray</option>
-              </select>
-            </label>
-
-            <label className="field">
-              <span className="field-label">Protection</span>
-              <select value={protection} onChange={(e) => setProtection(e.target.value)}>
-                <option value="">Aucune</option>
-                <option value="replication">Réplication ×3</option>
-              </select>
-            </label>
-
-            <label className="field field-seed">
-              <span className="field-label">Graine aléatoire (reproductibilité)</span>
-              <input
-                type="number"
-                value={seed}
-                placeholder="aléatoire"
-                onChange={(e) => setSeed(e.target.value)}
-              />
-            </label>
-
-            <button
-              type="button"
-              className="dev-toggle"
-              onClick={() => setShowDevOptions(false)}
-            >
-              Masquer les options
-            </button>
-          </div>
-        ) : (
-          <button
-            type="button"
-            className="dev-toggle"
-            onClick={() => setShowDevOptions(true)}
-          >
-            Options développeur
-          </button>
-        )}
 
         <button type="submit" className="btn-primary" disabled={!canImport}>
           {loading ? 'Encodage en cours...' : 'Encoder dans l\'ADN'}

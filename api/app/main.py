@@ -1,5 +1,7 @@
 from contextlib import asynccontextmanager
 
+from sqlalchemy import inspect, text
+
 from fastapi import FastAPI
 
 from app.database import Base, engine
@@ -14,6 +16,23 @@ async def lifespan(_app: FastAPI):
     # Idempotent : crée les tables manquantes (SQLite local) ou ne fait
     # rien sur PostgreSQL dont le schéma est posé par database/init.sql.
     Base.metadata.create_all(engine)
+
+    # Migration légère pour les bases créées avant l'ajout de colonnes
+    # récentes (create_all ne modifie pas les tables existantes).
+    insp = inspect(engine)
+    if "dna_files" in insp.get_table_names():
+        existing = {col["name"] for col in insp.get_columns("dna_files")}
+        if "short_sequence" not in existing:
+            with engine.begin() as conn:
+                conn.execute(text(
+                    "ALTER TABLE dna_files ADD COLUMN short_sequence VARCHAR(20) "
+                    "NOT NULL DEFAULT ''"
+                ))
+                # Remplissage des enregistrements créés avant la colonne.
+                conn.execute(text(
+                    "UPDATE dna_files SET short_sequence = SUBSTR(sequence, 1, 20) "
+                    "WHERE short_sequence = ''"
+                ))
     yield
 
 
