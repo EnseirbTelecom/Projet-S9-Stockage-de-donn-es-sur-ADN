@@ -65,11 +65,10 @@ def channel(sequence: str, error_rate: float = 0.05, strategy: str ="", pts: flo
         raise HTTPException(status_code=400, detail=str(e))
 
 @router.get("/protection")
-def protection(sequence: str, mode: str = "protect", factor: int = 3, strategy: str = "replication",
-               pi: float = 0.0, pd: float = 0.0, pts: float = 0.0):
+def protection(sequence: str, mode: str = "protect", factor: int = 3, strategy: str = "replication"):
     try:
         wrapper = ProtectionWrapper(
-            build_strategy("protection", strategy, factor=factor, pi=pi, pd=pd, pts=pts)
+            build_strategy("protection", strategy, factor=factor)
         )
 
         if mode == "protect":

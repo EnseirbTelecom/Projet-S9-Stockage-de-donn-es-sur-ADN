@@ -166,22 +166,12 @@ def run_transmission(request: TransmissionRequest):
 
         # Étape 5 (si protection) : restauration
         if apply_protection:
-            # Paramètres du canal transmis à la protection (utiles aux
-            # décodeurs qui modélisent le canal, ignorés par les autres)
-            channel_model = {
-                "pi": getattr(canal, "pi", 0.0),
-                "pd": getattr(canal, "pd", 0.0),
-                "pts": getattr(canal, "pts", getattr(canal, "error_rate", 0.0)),
-            }
-            try:
+            if len(received) % REPLICATION_FACTOR == 0:
                 restore_result = ProtectionWrapper(
-                    build_strategy(
-                        "protection", request.protection,
-                        factor=REPLICATION_FACTOR, **channel_model,
-                    )
+                    build_strategy("protection", request.protection, factor=REPLICATION_FACTOR)
                 ).restore(received)
                 restore_description = protection_cls.description
-            except ValueError:
+            else:
                 restore_result = {"output": received, "corrections": []}
                 restore_description = (
                     f"{protection_cls.description} La séquence reçue ne forme plus "

@@ -23,7 +23,6 @@ from app.channels.substitution_channel import SubstitutionChannel
 from app.channels.canal_modele_1 import CanalModele1
 
 from app.protections.replication_protection import ReplicationProtection
-from app.protections.bcjr_ldpc_protection import BcjrLdpcProtection
 
 REGISTRY = {
     "encoder": {
@@ -40,7 +39,6 @@ REGISTRY = {
     },
     "protection": {
         "replication": ReplicationProtection,
-        "bcjr_ldpc": BcjrLdpcProtection,
     },
 }
 
