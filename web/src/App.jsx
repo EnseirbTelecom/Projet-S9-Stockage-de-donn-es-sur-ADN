@@ -39,7 +39,7 @@ export default function App() {
     <div className="app">
       <header className="site-header">
         <h1>Stockage de données sur ADN</h1>
-        <p>Dépôt de fichiers encodés en ADN — et démonstration de la chaîne de transmission complète</p>
+        <p>Dépôt de fichiers encodés en ADN</p>
 
         <nav className="site-nav">
           <button
@@ -47,14 +47,14 @@ export default function App() {
             className={`nav-btn ${page === 'home' ? 'nav-btn-active' : ''}`}
             onClick={() => goTo('home')}
           >
-            Accueil · Dépôt ADN
+            Archivage 
           </button>
           <button
             type="button"
             className={`nav-btn ${page === 'demo' ? 'nav-btn-active' : ''}`}
             onClick={() => goTo('demo')}
           >
-            Chaîne de transmission
+            Paramétrage
           </button>
         </nav>
       </header>
@@ -63,16 +63,10 @@ export default function App() {
         {page === 'home' ? (
           <>
             <section className="card home-hero">
-              <h2>Bienvenue sur le dépôt ADN</h2>
+              <h2>Bienvenue drive ADN</h2>
               <p>
-                Déposez un fichier ci-dessous : son contenu est converti en code ADN par l'API,
-                stocké en base de données, puis la séquence vous est proposée en téléchargement.
+                Déposez un fichier ci-dessous pour qu'il soit stocké sur le drive
               </p>
-              <ol className="home-steps">
-                <li>Importer un fichier (texte ou binaire).</li>
-                <li>Le contenu est encodé en bases azotées (A, T, C, G) et enregistré en base.</li>
-                <li>Télécharger le fichier ADN, immédiatement ou plus tard depuis la liste.</li>
-              </ol>
             </section>
 
             <ImportPanel />
@@ -82,8 +76,37 @@ export default function App() {
         )}
       </main>
 
-      <footer className="site-footer">
+      {/*<footer className="site-footer">
         <p>Projet S9 — Stockage de données sur ADN · Démonstration pédagogique de la chaîne de transmission</p>
+      </footer>*/}
+      <footer className="site-footer">
+        <div className="footer-content">
+
+          <div className="footer-project">
+            <h3>Projet S9 — Stockage de données sur ADN</h3>
+            <p>
+              3A Telecom, option I2SC, ENSEIRB-MATMECA
+            </p>
+          </div>
+
+          <div className="footer-team">
+            <h4>Équipe</h4>
+            <p>Membres : Eoghan TRAVERSINO, Thomas TREPANT, Thomas RENAULT, Ethan GARCHERY, Reda HEDDOUN</p>
+            <p>Encadrant : M. Tajan</p>
+          </div>
+
+          <div className="footer-credits">
+            <h4>Crédits</h4>
+            <p>
+              Photographies et illustrations : à préciser
+            </p>
+          </div>
+
+        </div>
+
+        <div className="footer-bottom">
+          <p>© 2026 Projet ADN — Tous droits réservés.</p>
+        </div>
       </footer>
     </div>
   );
