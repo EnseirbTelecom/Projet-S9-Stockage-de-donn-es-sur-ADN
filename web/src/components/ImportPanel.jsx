@@ -22,6 +22,48 @@ function formatDate(iso) {
   return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString('fr-FR');
 }
 
+export function getFileIcon(filename) {
+  const extension = filename.includes('.')
+    ? filename.split('.').pop().toLowerCase()
+    : filename.toLowerCase();
+
+  const icons = {
+    pdf: 'bi-file-earmark-pdf',
+
+    doc: 'bi-file-earmark-word',
+    docx: 'bi-file-earmark-word',
+
+    xls: 'bi-file-earmark-ruled',
+    xlsx: 'bi-file-earmark-ruled',
+    csv: 'bi-file-earmark-spreadsheet',
+
+    png: 'bi-file-earmark-image',
+    jpg: 'bi-file-earmark-image',
+    jpeg: 'bi-file-earmark-image',
+    gif: 'bi-file-earmark-image',
+    svg: 'bi-file-earmark-image',
+
+    zip: 'bi-file-earmark-zip',
+    rar: 'bi-file-earmark-zip',
+
+    txt: 'bi-file-earmark-text',
+
+    mp3: 'bi-file-earmark-music',
+    wav: 'bi-file-earmark-music',
+
+    mp4: 'bi-file-earmark-play',
+    avi: 'bi-file-earmark-play',
+
+    py : 'bi-filetype-py',
+
+    archiv : 'bi-archive',
+    param : 'bi-gear',
+    upload : 'bi-cloud-upload',
+  };
+
+  return icons[extension] || 'bi-file-earmark';
+}
+
 const sortOptions = [
   {
     label: "Date d'ajout : plus récent",
@@ -148,7 +190,10 @@ export default function ImportPanel() {
 
       <form className="import-form" onSubmit={submit}>
         <label className="field field-file">
-          <span className="field-label">Fichier à encoder (512 Ko maximum)</span>
+          <span className="field-label">
+            <i className={`bi ${getFileIcon('upload')} file-icon`} aria-hidden="true" />
+            Fichier à encoder (512 Ko maximum)
+          </span>
           <input
             type="file"
             onChange={(e) => setFile(e.target.files.length > 0 ? e.target.files[0] : null)}
@@ -161,7 +206,7 @@ export default function ImportPanel() {
         </label>
 
         <button type="submit" className="btn-primary" disabled={!canImport}>
-          {loading ? 'Encodage en cours...' : 'Encoder dans l\'ADN'}
+          {loading ? 'Encodage en cours...' : 'Importer un fichier'}
         </button>
       </form>
 
@@ -222,7 +267,13 @@ export default function ImportPanel() {
                     </form>
                   ) : (
                     <>
-                      <span className="stored-name" title={item.filename}>{item.filename}</span>
+                      <span className="stored-name" title={item.filename}>
+                        <i
+                          className={`bi ${getFileIcon(item.filename)} file-icon`}
+                          aria-hidden="true"
+                        />
+                        <span>{item.filename}</span>
+                      </span>
                       <span className="stored-cell">{formatBytes(item.byte_size)}</span>
                       <span className="stored-cell">{formatSizeBases(item.base_count)}</span>
                       <span className="stored-cell">{formatDate(item.created_at)}</span>

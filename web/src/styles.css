@@ -68,6 +68,10 @@ body {
 }
 
 .nav-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   border: 1px solid rgba(255, 255, 255, 0.35);
   background: transparent;
   color: #ffffff;
@@ -89,6 +93,10 @@ body {
 
 .nav-btn-active:hover {
   background: var(--color-accent);
+}
+
+.nav-btn .bi-archive {
+  color: currentColor;
 }
 
 /* ---------- Accueil (dépôt ADN) ---------- */
@@ -945,6 +953,16 @@ input:focus {
   min-width: 220px;
 }
 
+.field-file .field-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.field-file .field-label .bi-gear {
+  color: currentColor;
+}
+
 .import-form .btn-primary {
   height: fit-content;
 }
@@ -1058,13 +1076,85 @@ input:focus {
 }
 
 .stored-name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
   font-weight: 600;
   color: var(--color-primary);
+}
+
+.stored-name > span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+.file-icon {
+  font-size: 1.4rem;
+  flex-shrink: 0;
+}
+
+/* PDF */
+.bi-file-earmark-pdf {
+  color: #dc3545;
+}
+
+/* Word */
+.bi-file-earmark-word {
+  color: #0d6efd;
+}
+
+/* Excel */
+.bi-file-earmark-ruled,
+.bi-file-earmark-spreadsheet {
+  color: #198754;
+}
+
+/* Images */
+.bi-file-earmark-image {
+  color: #a855c7;
+}
+
+/* Archives */
+.bi-file-earmark-zip {
+  color: #d69e2e;
+}
+
+/* Texte */
+.bi-file-earmark-text {
+  color: #6c757d;
+}
+
+/* Audio */
+.bi-file-earmark-music {
+  color: #0d9488;
+}
+
+/* Vidéo */
+.bi-file-earmark-play {
+  color: #8b5cf6;
+}
+
+/* Python */
+.bi-filetype-py {
+  color: #5e8f29;
+}
+
+/* Fichier inconnu */
+.bi-file-earmark {
+  color: #6c757d;
+}
+
+/* Archive */
+.bi-archive {
+  color: #6c757d;
+}
+
+/* Parametrage */
+.bi-gear{
+  color :#eaeff3;
+}
 .stored-cell {
   font-size: 0.82rem;
   color: #78838e;

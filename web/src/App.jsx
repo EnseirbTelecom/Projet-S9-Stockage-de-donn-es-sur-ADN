@@ -3,6 +3,8 @@ import { fetchCatalog } from './lib/api';
 import ImportPanel from './components/ImportPanel';
 import DemoPage from './components/DemoPage';
 
+import { getFileIcon } from './components/ImportPanel';
+
 export default function App() {
   const [page, setPage] = useState('home');
   const [catalog, setCatalog] = useState(null);
@@ -47,13 +49,15 @@ export default function App() {
             className={`nav-btn ${page === 'home' ? 'nav-btn-active' : ''}`}
             onClick={() => goTo('home')}
           >
-            Archivage 
+            <i className={`bi ${getFileIcon('archiv')}`} aria-hidden="true" />
+            Archivage
           </button>
           <button
             type="button"
             className={`nav-btn ${page === 'demo' ? 'nav-btn-active' : ''}`}
             onClick={() => goTo('demo')}
           >
+            <i className={`bi ${getFileIcon('param')}`} aria-hidden="true" />
             Paramétrage
           </button>
         </nav>
