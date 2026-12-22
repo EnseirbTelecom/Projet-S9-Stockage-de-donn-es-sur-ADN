@@ -41,6 +41,7 @@ body {
 /* ---------- En-tête / pied de page ---------- */
 
 .site-header {
+  position: relative;
   background: linear-gradient(135deg, var(--color-primary) 0%, #0d2238 100%);
   color: #ffffff;
   padding: 36px 24px 32px;
@@ -59,12 +60,73 @@ body {
   font-size: 0.98rem;
 }
 
-.site-nav {
+.menu-toggle {
+  position: absolute;
+  top: 20px;
+  left: 20px;
+  z-index: 1002;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #ffffff;
+  font-size: 32px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.menu-toggle:focus-visible,
+.sidebar-close:focus-visible,
+.sidebar .nav-btn:focus-visible {
+  outline: 3px solid var(--color-accent);
+  outline-offset: 3px;
+}
+
+.menu-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: rgba(0, 0, 0, 0.5);
+  cursor: default;
+}
+
+.sidebar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 1001;
   display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 10px;
-  margin-top: 18px;
+  flex-direction: column;
+  gap: 15px;
+  box-sizing: border-box;
+  width: 260px;
+  height: 100vh;
+  height: 100dvh;
+  padding: 80px 20px 20px;
+  background: #ffffff;
+  box-shadow: 4px 0 18px rgba(0, 0, 0, 0.15);
+  transform: translateX(-100%);
+  transition: transform 0.3s ease;
+}
+
+.sidebar.sidebar-open {
+  transform: translateX(0);
+}
+
+.sidebar-close {
+  position: absolute;
+  top: 20px;
+  right: 20px;
+  padding: 4px;
+  border: 0;
+  background: none;
+  color: var(--color-primary);
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
 }
 
 .nav-btn {
@@ -97,6 +159,24 @@ body {
 
 .nav-btn .bi-archive {
   color: currentColor;
+}
+
+.sidebar .nav-btn {
+  justify-content: flex-start;
+  width: 100%;
+  color: var(--color-primary);
+  text-align: left;
+}
+
+.sidebar .nav-btn:hover {
+  background: #eef2f7;
+}
+
+.sidebar .nav-btn-active,
+.sidebar .nav-btn-active:hover {
+  color: #ffffff;
+  background: var(--color-accent);
+  border-color: var(--color-accent);
 }
 
 /* ---------- Accueil (dépôt ADN) ---------- */
@@ -1153,7 +1233,7 @@ input:focus {
 
 /* Parametrage */
 .bi-gear{
-  color :#eaeff3;
+  color :#6c757d;
 }
 .stored-cell {
   font-size: 0.82rem;

@@ -8,6 +8,7 @@ import { getFileIcon } from './components/ImportPanel';
 export default function App() {
   const [page, setPage] = useState('home');
   const [catalog, setCatalog] = useState(null);
+  const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -33,6 +34,15 @@ export default function App() {
     return () => window.removeEventListener('hashchange', syncFromHash);
   }, []);
 
+  useEffect(() => {
+    if (!menuOpen) return undefined;
+    const closeOnEscape = (event) => {
+      if (event.key === 'Escape') setMenuOpen(false);
+    };
+    window.addEventListener('keydown', closeOnEscape);
+    return () => window.removeEventListener('keydown', closeOnEscape);
+  }, [menuOpen]);
+
   const goTo = (next) => {
     window.location.hash = next === 'demo' ? '#demo' : '#accueil';
   };
@@ -40,14 +50,51 @@ export default function App() {
   return (
     <div className="app">
       <header className="site-header">
+        <button
+          type="button"
+          className="menu-toggle"
+          onClick={() => setMenuOpen((isOpen) => !isOpen)}
+          aria-label={menuOpen ? 'Fermer le menu' : 'Ouvrir le menu'}
+          aria-expanded={menuOpen}
+          aria-controls="site-sidebar"
+        >
+          <i className="bi bi-list" aria-hidden="true" />
+        </button>
+
         <h1>Stockage de données sur ADN</h1>
         <p>Dépôt de fichiers encodés en ADN</p>
 
-        <nav className="site-nav">
+        {menuOpen && (
+          <button
+            type="button"
+            className="menu-overlay"
+            onClick={() => setMenuOpen(false)}
+            aria-label="Fermer le menu"
+          />
+        )}
+
+        <nav
+          id="site-sidebar"
+          className={`sidebar ${menuOpen ? 'sidebar-open' : ''}`}
+          aria-label="Navigation principale"
+          aria-hidden={!menuOpen}
+          inert={!menuOpen}
+        >
+          <button
+            type="button"
+            className="sidebar-close"
+            onClick={() => setMenuOpen(false)}
+            aria-label="Fermer le menu"
+          >
+            <i className="bi bi-x-lg" aria-hidden="true" />
+          </button>
           <button
             type="button"
             className={`nav-btn ${page === 'home' ? 'nav-btn-active' : ''}`}
-            onClick={() => goTo('home')}
+            onClick={() => {
+              goTo('home');
+              setMenuOpen(false);
+            }}
           >
             <i className={`bi ${getFileIcon('archiv')}`} aria-hidden="true" />
             Archivage
@@ -55,7 +102,10 @@ export default function App() {
           <button
             type="button"
             className={`nav-btn ${page === 'demo' ? 'nav-btn-active' : ''}`}
-            onClick={() => goTo('demo')}
+            onClick={() => {
+              goTo('demo');
+              setMenuOpen(false);
+            }}
           >
             <i className={`bi ${getFileIcon('param')}`} aria-hidden="true" />
             Paramétrage
