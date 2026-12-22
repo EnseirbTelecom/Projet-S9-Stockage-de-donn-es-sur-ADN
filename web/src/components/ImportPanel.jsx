@@ -22,10 +22,30 @@ function formatDate(iso) {
   return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString('fr-FR');
 }
 
+const sortOptions = [
+  {
+    label: "Date d'ajout : plus récent",
+    compare: (a, b) => (Date.parse(b.created_at) || 0) - (Date.parse(a.created_at) || 0),
+  },
+  {
+    label: "Date d'ajout : plus ancien",
+    compare: (a, b) => (Date.parse(a.created_at) || 0) - (Date.parse(b.created_at) || 0),
+  },
+  {
+    label: 'Nom : A à Z',
+    compare: (a, b) => a.filename.localeCompare(b.filename, 'fr', { sensitivity: 'base', numeric: true }),
+  },
+  {
+    label: 'Nom : Z à A',
+    compare: (a, b) => b.filename.localeCompare(a.filename, 'fr', { sensitivity: 'base', numeric: true }),
+  },
+];
+
 export default function ImportPanel() {
   const [file, setFile] = useState(null);
   const [loading, setLoading] = useState(false);
   const [stored, setStored] = useState([]);
+  const [sortIndex, setSortIndex] = useState(0);
   const [error, setError] = useState(null);
   const [openMenuId, setOpenMenuId] = useState(null);
   const [renamingId, setRenamingId] = useState(null);
@@ -98,6 +118,7 @@ export default function ImportPanel() {
   };
 
   const canImport = file && !loading;
+  const sortedFiles = [...stored].sort(sortOptions[sortIndex].compare);
 
   const submit = async (event) => {
     event.preventDefault();
@@ -147,7 +168,19 @@ export default function ImportPanel() {
       {error && <div className="banner banner-error">{error}</div>}
 
       <div className="stored-files">
-        <h3>Fichiers ADN stockés en base</h3>
+        <div className="stored-heading">
+          <h3>Fichiers ADN stockés en base</h3>
+          <button
+            type="button"
+            className="stored-sort-button"
+            aria-label={`Tri actuel : ${sortOptions[sortIndex].label}. Cliquer pour changer le tri.`}
+            title={`Tri : ${sortOptions[sortIndex].label}`}
+            onClick={() => setSortIndex((index) => (index + 1) % sortOptions.length)}
+          >
+            <span aria-hidden="true">↕</span>
+            <span>{sortOptions[sortIndex].label}</span>
+          </button>
+        </div>
         {stored.length === 0 ? (
           <p className="stored-empty">Aucun fichier pour l'instant : importez-en un ci-dessus.</p>
         ) : (
@@ -161,7 +194,7 @@ export default function ImportPanel() {
                 <span>Date d'ajout</span>
                 <span />
               </li>
-              {stored.map((item) => (
+              {sortedFiles.map((item) => (
                 <li key={item.id} className={busyId === item.id ? 'stored-busy' : ''}>
                   {renamingId === item.id ? (
                     <form
