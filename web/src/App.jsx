@@ -119,13 +119,6 @@ export default function App() {
       <main className="content">
         {page === 'home' ? (
           <>
-            <section className="card home-hero">
-              <h2>Bienvenue drive ADN</h2>
-              <p>
-                Déposez un fichier ci-dessous pour qu'il soit stocké sur le drive
-              </p>
-            </section>
-
             <ImportPanel />
           </>
         ) : (

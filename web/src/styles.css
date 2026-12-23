@@ -1024,37 +1024,103 @@ input:focus {
   color: var(--color-muted);
   font-size: 0.92rem;
   max-width: 860px;
-  margin: 0 0 16px;
+  margin: 0;
+}
+
+.import-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.import-copy {
+  flex: 1;
+  min-width: 0;
 }
 
 .import-form {
   display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
+  flex-direction: column;
+  align-items: stretch;
   gap: 16px;
   margin-bottom: 18px;
 }
 
-.import-form .field-file {
+.file-drop-zone {
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  flex: 1;
-  min-width: 220px;
-}
-
-.field-file .field-label {
-  display: flex;
   align-items: center;
+  justify-content: center;
   gap: 8px;
+  min-height: 200px;
+  padding: 24px;
+  border: 2px dashed var(--color-border);
+  border-radius: var(--radius);
+  background: rgba(255, 255, 255, 0.7);
+  color: var(--color-primary);
+  text-align: center;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
 }
 
-.field-file .field-label .bi-gear {
-  color: currentColor;
+.file-drop-zone:hover,
+.file-drop-zone-active {
+  border-color: var(--color-accent);
+  background: #f3f7ff;
 }
 
-.import-form .btn-primary {
+.file-drop-zone:focus-within {
+  outline: 3px solid rgba(47, 111, 237, 0.25);
+  outline-offset: 2px;
+}
+
+.file-input-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  clip-path: inset(50%);
+  border: 0;
+}
+
+.file-drop-icon {
+  color: var(--color-accent);
+  font-size: 2.5rem;
+}
+
+.file-drop-select {
+  color: var(--color-accent);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.import-toolbar .btn-primary {
+  align-self: center;
+  flex-shrink: 0;
   height: fit-content;
+}
+
+@media (max-width: 640px) {
+  .import-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .import-toolbar .btn-primary {
+    align-self: flex-start;
+  }
+}
+
+.file-drop-hint {
+  color: var(--color-muted);
+  font-size: 0.82rem;
 }
 
 .file-meta {
@@ -1105,6 +1171,41 @@ input:focus {
 
 .stored-heading h3 {
   margin: 0;
+}
+
+.stored-filter {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: fit-content;
+  margin-bottom: 12px;
+  color: var(--color-muted);
+  font-size: 0.85rem;
+}
+
+.stored-filter-control {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.stored-filter-control .bi {
+  position: absolute;
+  left: 10px;
+  z-index: 1;
+  color: var(--color-accent);
+  pointer-events: none;
+}
+
+.stored-filter-control select {
+  min-width: 170px;
+  padding: 7px 10px 7px 34px;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background: #ffffff;
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
 }
 
 .stored-sort-button {
@@ -1239,6 +1340,11 @@ input:focus {
 /* Archive */
 .bi-archive {
   color: #6c757d;
+}
+
+/* Filter */
+.bi-filter {
+  color: #293641;
 }
 
 /* Parametrage */

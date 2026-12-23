@@ -22,6 +22,13 @@ function formatDate(iso) {
   return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString('fr-FR');
 }
 
+function getFileExtension(filename) {
+  const dotIndex = filename.lastIndexOf('.');
+  return dotIndex >= 0 && dotIndex < filename.length - 1
+    ? filename.slice(dotIndex + 1).toLowerCase()
+    : '';
+}
+
 export function getFileIcon(filename) {
   const extension = filename.includes('.')
     ? filename.split('.').pop().toLowerCase()
@@ -59,6 +66,8 @@ export function getFileIcon(filename) {
     archiv : 'bi-archive',
     param : 'bi-gear',
     upload : 'bi-cloud-upload',
+    database : 'bi-database',
+    filter : 'bi-filter',
   };
 
   return icons[extension] || 'bi-file-earmark';
@@ -85,9 +94,11 @@ const sortOptions = [
 
 export default function ImportPanel() {
   const [file, setFile] = useState(null);
+  const [isDragging, setIsDragging] = useState(false);
   const [loading, setLoading] = useState(false);
   const [stored, setStored] = useState([]);
   const [sortIndex, setSortIndex] = useState(0);
+  const [fileTypeFilter, setFileTypeFilter] = useState('all');
   const [error, setError] = useState(null);
   const [openMenuId, setOpenMenuId] = useState(null);
   const [renamingId, setRenamingId] = useState(null);
@@ -104,6 +115,15 @@ export default function ImportPanel() {
   useEffect(() => {
     refreshStored();
   }, []);
+
+  useEffect(() => {
+    if (
+      fileTypeFilter !== 'all'
+      && !stored.some((item) => getFileExtension(item.filename) === fileTypeFilter)
+    ) {
+      setFileTypeFilter('all');
+    }
+  }, [fileTypeFilter, stored]);
 
   // Ferme le menu à points quand on clique en dehors.
   useEffect(() => {
@@ -161,6 +181,13 @@ export default function ImportPanel() {
 
   const canImport = file && !loading;
   const sortedFiles = [...stored].sort(sortOptions[sortIndex].compare);
+  const fileTypes = [...new Set(stored.map((item) => getFileExtension(item.filename)))].sort();
+  const activeFileType = fileTypeFilter === 'all' || fileTypes.includes(fileTypeFilter)
+    ? fileTypeFilter
+    : 'all';
+  const visibleFiles = sortedFiles.filter(
+    (item) => activeFileType === 'all' || getFileExtension(item.filename) === activeFileType,
+  );
 
   const submit = async (event) => {
     event.preventDefault();
@@ -180,34 +207,51 @@ export default function ImportPanel() {
 
   return (
     <section className="card import-panel">
-      <h2>Importer un fichier dans le drive ADN</h2>
-      <p className="import-intro">
-        Importez un fichier : son contenu binaire est converti en bits (UTF-8, 8 bits par octet)
-        puis encodé en bases azotées par l'API, et la séquence ADN obtenue est enregistrée en base
-        de données. Le fichier ADN reste téléchargeable à tout moment. Pour choisir l'encodeur, la
-        protection ou le canal, utilisez la page <a href="#demo">Chaîne de transmission</a>.
-      </p>
-
       <form className="import-form" onSubmit={submit}>
-        <label className="field field-file">
-          <span className="field-label">
-            <i className={`bi ${getFileIcon('upload')} file-icon`} aria-hidden="true" />
-            Fichier à encoder (512 Ko maximum)
-          </span>
+        <div className="import-toolbar">
+          <div className="import-copy">
+            <h1>Mes fichiers</h1>
+          </div>
+          <button type="submit" className="btn-primary" disabled={!canImport}>
+            {loading ? 'Encodage en cours...' : 'Importer un fichier'}
+          </button>
+        </div>
+
+        <label
+          className={`file-drop-zone${isDragging ? ' file-drop-zone-active' : ''}`}
+          onDragEnter={(event) => {
+            event.preventDefault();
+            setIsDragging(true);
+          }}
+          onDragOver={(event) => event.preventDefault()}
+          onDragLeave={(event) => {
+            event.preventDefault();
+            if (!event.currentTarget.contains(event.relatedTarget)) {
+              setIsDragging(false);
+            }
+          }}
+          onDrop={(event) => {
+            event.preventDefault();
+            setIsDragging(false);
+            const droppedFile = event.dataTransfer.files[0];
+            if (droppedFile) setFile(droppedFile);
+          }}
+        >
           <input
             type="file"
+            className="file-input-hidden"
+            aria-label="Sélectionner un fichier à importer"
             onChange={(e) => setFile(e.target.files.length > 0 ? e.target.files[0] : null)}
           />
+          <i className={`bi ${getFileIcon('upload')} file-drop-icon`} aria-hidden="true" />
+          <span>Déposer vos fichiers ou <span className="file-drop-select">sélectionner un fichier à importer</span></span>
+          <span className="file-drop-hint">Un fichier à la fois · 512 Ko maximum</span>
           {file && (
             <span className="file-meta">
               {file.name} — {formatBytes(file.size)}
             </span>
           )}
         </label>
-
-        <button type="submit" className="btn-primary" disabled={!canImport}>
-          {loading ? 'Encodage en cours...' : 'Importer un fichier'}
-        </button>
       </form>
 
       {error && <div className="banner banner-error">{error}</div>}
@@ -226,103 +270,124 @@ export default function ImportPanel() {
             <span>{sortOptions[sortIndex].label}</span>
           </button>
         </div>
+        <label className="stored-filter">
+          <span>Type de fichier</span>
+          <span className="stored-filter-control">
+            <i className={`bi ${getFileIcon('filter')}`} aria-hidden="true" />
+            <select
+              value={activeFileType}
+              onChange={(event) => setFileTypeFilter(event.target.value)}
+            >
+              <option value="all">Tous les types</option>
+              {fileTypes.map((type) => (
+                <option key={type || 'no-extension'} value={type}>
+                  {type ? type.toUpperCase() : 'Sans extension'}
+                </option>
+              ))}
+            </select>
+          </span>
+        </label>
         {stored.length === 0 ? (
           <p className="stored-empty">Aucun fichier pour l'instant : importez-en un ci-dessus.</p>
         ) : (
           <>
             {actionError && <div className="banner banner-error">{actionError}</div>}
-            <ul className="stored-list">
-              <li className="stored-header" aria-hidden="true">
-                <span>Nom</span>
-                <span>Taille</span>
-                <span>Bases</span>
-                <span>Date d'ajout</span>
-                <span />
-              </li>
-              {sortedFiles.map((item) => (
-                <li key={item.id} className={busyId === item.id ? 'stored-busy' : ''}>
-                  {renamingId === item.id ? (
-                    <form
-                      className="rename-form"
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        confirmRename(item);
-                      }}
-                    >
-                      <input
-                        className="rename-input"
-                        value={renameValue}
-                        autoFocus
-                        onChange={(e) => setRenameValue(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Escape') cancelRename();
-                        }}
-                      />
-                      <button type="submit" className="btn-secondary" disabled={busyId === item.id}>
-                        Valider
-                      </button>
-                      <button type="button" className="btn-secondary" onClick={cancelRename}>
-                        Annuler
-                      </button>
-                    </form>
-                  ) : (
-                    <>
-                      <span className="stored-name" title={item.filename}>
-                        <i
-                          className={`bi ${getFileIcon(item.filename)} file-icon`}
-                          aria-hidden="true"
-                        />
-                        <span>{item.filename}</span>
-                      </span>
-                      <span className="stored-cell">{formatBytes(item.byte_size)}</span>
-                      <span className="stored-cell">{formatSizeBases(item.base_count)}</span>
-                      <span className="stored-cell">{formatDate(item.created_at)}</span>
-                      <div className="stored-actions">
-                        <button
-                          type="button"
-                          className="kebab-button"
-                          aria-label={`Actions pour ${item.filename}`}
-                          aria-expanded={openMenuId === item.id}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setOpenMenuId(openMenuId === item.id ? null : item.id);
-                          }}
-                        >
-                          ⋮
-                        </button>
-                        {openMenuId === item.id && (
-                          <div className="kebab-menu" onClick={(e) => e.stopPropagation()}>
-                            <a
-                              className="kebab-item"
-                              href={dnaFileDownloadUrl(item.id)}
-                              download
-                              onClick={() => setOpenMenuId(null)}
-                            >
-                              Télécharger
-                            </a>
-                            <button
-                              type="button"
-                              className="kebab-item"
-                              onClick={() => startRename(item)}
-                            >
-                              Renommer
-                            </button>
-                            <button
-                              type="button"
-                              className="kebab-item kebab-danger"
-                              disabled={busyId === item.id}
-                              onClick={() => confirmDelete(item)}
-                            >
-                              Supprimer
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    </>
-                  )}
+            {visibleFiles.length === 0 ? (
+              <p className="stored-empty">Aucun fichier pour ce type.</p>
+            ) : (
+              <ul className="stored-list">
+                <li className="stored-header" aria-hidden="true">
+                  <span>Nom</span>
+                  <span>Taille</span>
+                  <span>Bases</span>
+                  <span>Date d'ajout</span>
+                  <span />
                 </li>
-              ))}
-            </ul>
+                {visibleFiles.map((item) => (
+                  <li key={item.id} className={busyId === item.id ? 'stored-busy' : ''}>
+                    {renamingId === item.id ? (
+                      <form
+                        className="rename-form"
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          confirmRename(item);
+                        }}
+                      >
+                        <input
+                          className="rename-input"
+                          value={renameValue}
+                          autoFocus
+                          onChange={(e) => setRenameValue(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Escape') cancelRename();
+                          }}
+                        />
+                        <button type="submit" className="btn-secondary" disabled={busyId === item.id}>
+                          Valider
+                        </button>
+                        <button type="button" className="btn-secondary" onClick={cancelRename}>
+                          Annuler
+                        </button>
+                      </form>
+                    ) : (
+                      <>
+                        <span className="stored-name" title={item.filename}>
+                          <i
+                            className={`bi ${getFileIcon(item.filename)} file-icon`}
+                            aria-hidden="true"
+                          />
+                          <span>{item.filename}</span>
+                        </span>
+                        <span className="stored-cell">{formatBytes(item.byte_size)}</span>
+                        <span className="stored-cell">{formatSizeBases(item.base_count)}</span>
+                        <span className="stored-cell">{formatDate(item.created_at)}</span>
+                        <div className="stored-actions">
+                          <button
+                            type="button"
+                            className="kebab-button"
+                            aria-label={`Actions pour ${item.filename}`}
+                            aria-expanded={openMenuId === item.id}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setOpenMenuId(openMenuId === item.id ? null : item.id);
+                            }}
+                          >
+                            ⋮
+                          </button>
+                          {openMenuId === item.id && (
+                            <div className="kebab-menu" onClick={(e) => e.stopPropagation()}>
+                              <a
+                                className="kebab-item"
+                                href={dnaFileDownloadUrl(item.id)}
+                                download
+                                onClick={() => setOpenMenuId(null)}
+                              >
+                                Télécharger
+                              </a>
+                              <button
+                                type="button"
+                                className="kebab-item"
+                                onClick={() => startRename(item)}
+                              >
+                                Renommer
+                              </button>
+                              <button
+                                type="button"
+                                className="kebab-item kebab-danger"
+                                disabled={busyId === item.id}
+                                onClick={() => confirmDelete(item)}
+                              >
+                                Supprimer
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      </>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
           </>
         )}
       </div>
