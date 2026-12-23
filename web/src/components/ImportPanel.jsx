@@ -180,7 +180,7 @@ export default function ImportPanel() {
 
   return (
     <section className="card import-panel">
-      <h2>Stocker un fichier dans l'ADN</h2>
+      <h2>Importer un fichier dans le drive ADN</h2>
       <p className="import-intro">
         Importez un fichier : son contenu binaire est converti en bits (UTF-8, 8 bits par octet)
         puis encodé en bases azotées par l'API, et la séquence ADN obtenue est enregistrée en base

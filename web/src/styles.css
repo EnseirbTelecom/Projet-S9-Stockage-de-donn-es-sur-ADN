@@ -42,36 +42,46 @@ body {
 
 .site-header {
   position: relative;
-  background: linear-gradient(135deg, var(--color-primary) 0%, #0d2238 100%);
-  color: #ffffff;
-  padding: 36px 24px 32px;
-  text-align: center;
-}
-
-.site-header h1 {
-  margin: 0 0 8px;
-  font-size: 1.75rem;
-  letter-spacing: 0.02em;
-}
-
-.site-header p {
-  margin: 0;
-  color: #c8d4e0;
-  font-size: 0.98rem;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  height: 64px;
+  flex: 0 0 64px;
+  padding: 0 24px;
+  border-bottom: 1px solid #e5e7eb;
+  background: #ffffff;
 }
 
 .menu-toggle {
-  position: absolute;
-  top: 20px;
-  left: 20px;
+  position: relative;
   z-index: 1002;
   padding: 0;
   border: 0;
   background: none;
-  color: #ffffff;
-  font-size: 32px;
+  color: #374151;
+  font-size: 26px;
   line-height: 1;
   cursor: pointer;
+}
+
+.header-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #1e293b;
+  font-size: 19px;
+  font-weight: 600;
+}
+
+.header-brand i {
+  color: #2563eb;
+  font-size: 23px;
+}
+
+.header-logo {
+  width: 55px;
+  height: 55px;
+  object-fit: contain;
 }
 
 .menu-toggle:focus-visible,

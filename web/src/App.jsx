@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { fetchCatalog } from './lib/api';
 import ImportPanel from './components/ImportPanel';
 import DemoPage from './components/DemoPage';
+import logo from './components/dna_logo.png';
 
 import { getFileIcon } from './components/ImportPanel';
 
@@ -61,8 +62,10 @@ export default function App() {
           <i className="bi bi-list" aria-hidden="true" />
         </button>
 
-        <h1>Stockage de données sur ADN</h1>
-        <p>Dépôt de fichiers encodés en ADN</p>
+        <div className="header-brand">
+          <img src={logo} alt="Logo Drive ADN" className="header-logo" />
+          <span>Drive ADN</span>
+        </div>
 
         {menuOpen && (
           <button
