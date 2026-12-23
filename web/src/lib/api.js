@@ -64,13 +64,19 @@ export function runTransmission({
 
 // Import d'un fichier : le corps est un FormData (multipart), on laisse le
 // navigateur générer l'en-tête Content-Type avec la boundary.
-export async function importDnaFile(file, { encoder, protection, seed } = {}) {
+export async function importDnaFile(
+  file,
+  { encoder, protection, protectionParameters = {}, seed } = {},
+) {
   const form = new FormData();
   form.append('file', file);
 
   const params = new URLSearchParams();
   if (encoder) params.set('encoder', encoder);
   if (protection) params.set('protection', protection);
+  if (protection && Object.keys(protectionParameters).length > 0) {
+    params.set('protection_parameters', JSON.stringify(protectionParameters));
+  }
   if (seed !== '' && seed !== null && seed !== undefined && !Number.isNaN(Number(seed))) {
     params.set('seed', String(Number(seed)));
   }
@@ -105,6 +111,29 @@ export function deleteDnaFile(id) {
   });
 }
 
-export function dnaFileDownloadUrl(id) {
-  return `${API_BASE}/files/${id}/download`;
+export function dnaFileDownloadUrl(id, settings = {}) {
+  const params = new URLSearchParams();
+  const { decoder, channel, seed, channelParameters = {} } = settings;
+
+  if (decoder && decoder !== 'auto') params.set('decoder', decoder);
+  if (channel) params.set('channel', channel);
+  if (seed !== '' && seed !== null && seed !== undefined && !Number.isNaN(Number(seed))) {
+    params.set('seed', String(Number(seed)));
+  }
+  Object.entries(channelParameters).forEach(([name, value]) => {
+    if (value !== '' && value !== null && value !== undefined && !Number.isNaN(Number(value))) {
+      params.set(name, String(Number(value)));
+    }
+  });
+
+  const query = params.toString();
+  return `${API_BASE}/files/${id}/download${query ? `?${query}` : ''}`;
+}
+
+export async function downloadDnaFile(id, settings) {
+  const response = await fetch(dnaFileDownloadUrl(id, settings));
+  if (!response.ok) {
+    throw new Error(await extractDetail(response));
+  }
+  return response.blob();
 }

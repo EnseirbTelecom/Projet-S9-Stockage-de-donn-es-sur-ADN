@@ -1,10 +1,13 @@
 """Tests des endpoints de stockage de fichiers ADN (`/files`)."""
+import json
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from app.channels.canal_modele_1 import CanalModele1
 from app.database import Base, get_db
 from app.main import app
 
@@ -84,6 +87,45 @@ class TestImport:
         # La séquence stockée reste décodable après restauration
         sequence = client.get(f"/files/{body['id']}/download").content
         assert sequence == b"ABCD"
+
+    def test_import_protection_bcjr_ldpc(self, client):
+        original = b"BCJR"
+        parameters = {
+            "n": 1200,
+            "dc": 6,
+            "nd": 10,
+            "pi": 0.01,
+            "pd": 0.01,
+            "pts": 0.01,
+            "nb_it": 50,
+        }
+        response = client.post(
+            "/files/import",
+            params={
+                "encoder": "gray",
+                "protection": "bcjr_ldpc",
+                "protection_parameters": json.dumps(parameters),
+            },
+            files={"file": ("bcjr.bin", original, "application/octet-stream")},
+        )
+
+        assert response.status_code == 200
+        body = response.json()
+        assert body["protection"] == "bcjr_ldpc"
+        assert body["protection_parameters"] == parameters
+        assert body["base_count"] > body["bit_count"] // 2
+        assert client.get(f"/files/{body['id']}/download").content == original
+
+    def test_import_protection_parametres_invalides_refuses(self, client):
+        response = client.post(
+            "/files/import",
+            params={
+                "protection": "bcjr_ldpc",
+                "protection_parameters": '{"unknown": 1}',
+            },
+            files={"file": ("a.bin", b"abc", "application/octet-stream")},
+        )
+        assert response.status_code == 400
 
     def test_import_mecanisme_protection_inconnu(self, client):
         response = client.post(
@@ -220,6 +262,34 @@ class TestTelechargement:
         assert response.status_code == 200
         assert response.content == original
 
+    def test_telechargement_bcjr_avec_canal_modele1_configure(self, client):
+        original = b"BCJR"
+        body = client.post(
+            "/files/import",
+            params={"encoder": "gray", "protection": "bcjr_ldpc"},
+            files={"file": ("bcjr.bin", original, "application/octet-stream")},
+        ).json()
+        stored_sequence = client.get(f"/files/{body['id']}/sequence").text
+        simulation = CanalModele1(
+            pi=0.002, pd=0, pts=0, seed=1
+        ).transmit(stored_sequence)
+        assert any(error["type"] == "insertion" for error in simulation["errors"])
+
+        response = client.get(
+            f"/files/{body['id']}/download",
+            params={
+                "decoder": "gray",
+                "channel": "modele1",
+                "pi": 0.002,
+                "pd": 0,
+                "pts": 0,
+                "seed": 1,
+            },
+        )
+
+        assert response.status_code == 200
+        assert response.content == original
+
     def test_aller_retour_gray_protection_replication(self, client):
         original = "Protégé ✓"
         body = client.post(
@@ -232,6 +302,73 @@ class TestTelechargement:
         response = client.get(f"/files/{body['id']}/download")
         assert response.status_code == 200
         assert response.content == original.encode("utf-8")
+
+    def test_telechargement_avec_chaine_configuree_sans_erreur(self, client):
+        original = b"chaine configuree"
+        body = client.post(
+            "/files/import",
+            params={"encoder": "gray", "protection": "replication"},
+            files={"file": ("chaine.bin", original, "application/octet-stream")},
+        ).json()
+
+        response = client.get(
+            f"/files/{body['id']}/download",
+            params={
+                "decoder": "gray",
+                "channel": "substitution",
+                "error_rate": 0,
+                "seed": 12,
+            },
+        )
+
+        assert response.status_code == 200
+        assert response.content == original
+
+    def test_telechargement_refuse_decodeur_incompatible(self, client):
+        body = client.post(
+            "/files/import",
+            params={"protection": "replication"},
+            files={"file": ("chaine.bin", b"ABCD", "application/octet-stream")},
+        ).json()
+
+        response = client.get(
+            f"/files/{body['id']}/download",
+            params={"decoder": "gray"},
+        )
+
+        assert response.status_code == 422
+        assert "ne correspond pas à l'encodeur" in response.json()["detail"]
+
+    def test_telechargement_refuse_insertions_non_corrigeables(self, client):
+        body = client.post(
+            "/files/import",
+            params={"protection": "replication"},
+            files={"file": ("chaine.bin", b"ABCD", "application/octet-stream")},
+        ).json()
+
+        response = client.get(
+            f"/files/{body['id']}/download",
+            params={"channel": "modele1", "pi": 1, "pts": 0, "pd": 0, "seed": 2},
+        )
+
+        assert response.status_code == 422
+        assert "ne peut pas corriger les insertions ou suppressions" in response.json()["detail"]
+
+    def test_telechargement_refuse_fichier_altere_par_le_canal(self, client):
+        original = bytes(range(32))
+        body = client.post(
+            "/files/import",
+            params={"protection": "replication"},
+            files={"file": ("bruit.bin", original, "application/octet-stream")},
+        ).json()
+
+        response = client.get(
+            f"/files/{body['id']}/download",
+            params={"channel": "substitution", "error_rate": 1, "seed": 5},
+        )
+
+        assert response.status_code == 422
+        assert "la correction n'a pas permis" in response.json()["detail"]
 
     def test_telechargement_inconnu(self, client):
         response = client.get("/files/999/download")

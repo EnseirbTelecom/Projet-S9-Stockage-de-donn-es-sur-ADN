@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import {
   importDnaFile,
   fetchDnaFiles,
-  dnaFileDownloadUrl,
+  downloadDnaFile,
   renameDnaFile,
   deleteDnaFile,
 } from '../lib/api';
@@ -68,6 +68,7 @@ export function getFileIcon(filename) {
     upload : 'bi-cloud-upload',
     database : 'bi-database',
     filter : 'bi-filter',
+    flask : 'bi-flask'
   };
 
   return icons[extension] || 'bi-file-earmark';
@@ -92,7 +93,7 @@ const sortOptions = [
   },
 ];
 
-export default function ImportPanel() {
+export default function ImportPanel({ chainSettings = {} }) {
   const [file, setFile] = useState(null);
   const [isDragging, setIsDragging] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -179,6 +180,27 @@ export default function ImportPanel() {
     }
   };
 
+  const downloadFile = async (item) => {
+    setOpenMenuId(null);
+    setBusyId(item.id);
+    setActionError(null);
+    try {
+      const blob = await downloadDnaFile(item.id, chainSettings);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = item.filename.replace(/[\\/]/g, '_');
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 0);
+    } catch (e) {
+      setActionError(e.message);
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   const canImport = file && !loading;
   const sortedFiles = [...stored].sort(sortOptions[sortIndex].compare);
   const fileTypes = [...new Set(stored.map((item) => getFileExtension(item.filename)))].sort();
@@ -196,7 +218,14 @@ export default function ImportPanel() {
     setLoading(true);
     setError(null);
     try {
-      await importDnaFile(file);
+      await importDnaFile(file, {
+        encoder: chainSettings.encoder || 'gray',
+        protection: chainSettings.protection === 'none'
+          ? ''
+          : chainSettings.protection || 'bcjr_ldpc',
+        protectionParameters: chainSettings.protectionParameters,
+        seed: chainSettings.seed,
+      });
       refreshStored();
     } catch (e) {
       setError(e.message);
@@ -356,14 +385,14 @@ export default function ImportPanel() {
                           </button>
                           {openMenuId === item.id && (
                             <div className="kebab-menu" onClick={(e) => e.stopPropagation()}>
-                              <a
+                              <button
+                                type="button"
                                 className="kebab-item"
-                                href={dnaFileDownloadUrl(item.id)}
-                                download
-                                onClick={() => setOpenMenuId(null)}
+                                disabled={busyId === item.id}
+                                onClick={() => downloadFile(item)}
                               >
                                 Télécharger
-                              </a>
+                              </button>
                               <button
                                 type="button"
                                 className="kebab-item"

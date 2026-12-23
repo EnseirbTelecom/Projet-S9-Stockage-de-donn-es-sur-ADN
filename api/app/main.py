@@ -33,6 +33,16 @@ async def lifespan(_app: FastAPI):
                     "UPDATE dna_files SET short_sequence = SUBSTR(sequence, 1, 20) "
                     "WHERE short_sequence = ''"
                 ))
+        missing_protection_columns = {
+            "protection": "VARCHAR(64)",
+            "protection_parameters": "TEXT",
+        }
+        for column, sql_type in missing_protection_columns.items():
+            if column not in existing:
+                with engine.begin() as conn:
+                    conn.execute(text(
+                        f"ALTER TABLE dna_files ADD COLUMN {column} {sql_type}"
+                    ))
     yield
 
 

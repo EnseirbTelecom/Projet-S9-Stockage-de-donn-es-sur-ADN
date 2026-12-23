@@ -36,6 +36,8 @@ class DnaFile(Base):
     bit_count: Mapped[int] = mapped_column(Integer, nullable=False)
     base_count: Mapped[int] = mapped_column(Integer, nullable=False)
     encoder: Mapped[str] = mapped_column(String(64), nullable=False)
+    protection: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    protection_parameters: Mapped[str | None] = mapped_column(Text, nullable=True)
     seed: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     sequence: Mapped[str] = mapped_column(Text, nullable=False)
     # Aperçu court persisté (20 premières bases) pour l'affichage en liste.

@@ -10,6 +10,8 @@ CREATE TABLE IF NOT EXISTS dna_files (
     bit_count   INTEGER      NOT NULL,
     base_count  INTEGER      NOT NULL,
     encoder     VARCHAR(64)  NOT NULL,
+    protection  VARCHAR(64),
+    protection_parameters TEXT,
     seed        BIGINT,
     sequence    TEXT         NOT NULL,
     short_sequence VARCHAR(20) NOT NULL DEFAULT '',

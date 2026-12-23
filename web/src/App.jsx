@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { fetchCatalog } from './lib/api';
 import ImportPanel from './components/ImportPanel';
 import DemoPage from './components/DemoPage';
+import SettingsPage from './components/SettingsPage';
 import logo from './components/dna_logo.png';
 
 import { getFileIcon } from './components/ImportPanel';
@@ -10,6 +11,15 @@ export default function App() {
   const [page, setPage] = useState('home');
   const [catalog, setCatalog] = useState(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [chainSettings, setChainSettings] = useState({
+    encoder: 'gray',
+    decoder: 'gray',
+    protection: 'bcjr_ldpc',
+    protectionParameters: {},
+    channel: 'modele1',
+    seed: '',
+    channelParameters: {},
+  });
 
   useEffect(() => {
     let cancelled = false;
@@ -28,12 +38,67 @@ export default function App() {
   // Navigation partageable et bouton retour du navigateur (#accueil / #demo)
   useEffect(() => {
     const syncFromHash = () => {
-      setPage(window.location.hash === '#demo' ? 'demo' : 'home');
+      const hash = window.location.hash;
+      setPage(hash === '#demo' ? 'demo' : hash === '#settings' ? 'settings' : 'home');
     };
     syncFromHash();
     window.addEventListener('hashchange', syncFromHash);
     return () => window.removeEventListener('hashchange', syncFromHash);
   }, []);
+
+  useEffect(() => {
+    if (!catalog) return;
+    setChainSettings((current) => {
+      const encoder = current.encoder
+        || catalog.encoder?.find((item) => item.slug === 'gray')?.slug
+        || catalog.encoder?.[0]?.slug
+        || '';
+      const decoder = current.decoder || 'gray';
+      const protection = current.protection || 'bcjr_ldpc';
+      const channelSlug = current.channel || 'modele1';
+      const channel = catalog.channel?.find((item) => item.slug === channelSlug);
+      const protectionStrategy = catalog.protection
+        ?.find((item) => item.slug === protection);
+      const channelDefaults = Object.fromEntries(
+        Object.entries(channel?.parameters ?? {})
+          .filter(([name]) => name !== 'seed')
+          .map(([name, parameter]) => [name, parameter.default ?? 0]),
+      );
+      const protectionDefaults = Object.fromEntries(
+        Object.entries(protectionStrategy?.parameters ?? {})
+          .map(([name, parameter]) => [name, parameter.default ?? 0]),
+      );
+      const channelParameters = { ...channelDefaults, ...current.channelParameters };
+      const protectionParameters = {
+        ...protectionDefaults,
+        ...current.protectionParameters,
+      };
+
+      if (Object.keys(current.protectionParameters).length === 0) {
+        if (channelSlug === 'modele1') {
+          ['pi', 'pd', 'pts'].forEach((name) => {
+            if (name in protectionParameters && name in channelParameters) {
+              protectionParameters[name] = channelParameters[name];
+            }
+          });
+        } else if (channelSlug === 'substitution' && protection === 'bcjr_ldpc') {
+          protectionParameters.pi = 0;
+          protectionParameters.pd = 0;
+          protectionParameters.pts = channelParameters.error_rate ?? 0.05;
+        }
+      }
+
+      return {
+        ...current,
+        encoder,
+        decoder,
+        protection,
+        protectionParameters,
+        channel: channelSlug,
+        channelParameters,
+      };
+    });
+  }, [catalog]);
 
   useEffect(() => {
     if (!menuOpen) return undefined;
@@ -45,7 +110,8 @@ export default function App() {
   }, [menuOpen]);
 
   const goTo = (next) => {
-    window.location.hash = next === 'demo' ? '#demo' : '#accueil';
+    const hash = next === 'demo' ? '#demo' : next === 'settings' ? '#settings' : '#accueil';
+    window.location.hash = hash;
   };
 
   return (
@@ -110,17 +176,34 @@ export default function App() {
               setMenuOpen(false);
             }}
           >
+            <i className={`bi ${getFileIcon('flask')}`} aria-hidden="true" />
+            Démonstrateur
+          </button>
+          <div className="sidebar-spacer" aria-hidden="true" />
+          <button
+            type="button"
+            className={`nav-btn sidebar-settings ${page === 'settings' ? 'nav-btn-active' : ''}`}
+            onClick={() => {
+              goTo('settings');
+              setMenuOpen(false);
+            }}
+          >
             <i className={`bi ${getFileIcon('param')}`} aria-hidden="true" />
-            Paramétrage
+            Paramétrage Archivage
           </button>
         </nav>
       </header>
 
       <main className="content">
         {page === 'home' ? (
-          <>
-            <ImportPanel />
-          </>
+          <ImportPanel chainSettings={chainSettings} />
+        ) : page === 'settings' ? (
+          <SettingsPage
+            catalog={catalog}
+            settings={chainSettings}
+            onSettingsChange={setChainSettings}
+            onBack={() => goTo('home')}
+          />
         ) : (
           <DemoPage catalog={catalog} />
         )}
