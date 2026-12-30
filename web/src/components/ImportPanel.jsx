@@ -32,6 +32,7 @@ export default function ImportPanel() {
   const [renameValue, setRenameValue] = useState('');
   const [busyId, setBusyId] = useState(null);
   const [actionError, setActionError] = useState(null);
+  const [isDragging, setIsDragging] = useState(false);
 
   const refreshStored = () => {
     fetchDnaFiles()
@@ -97,6 +98,30 @@ export default function ImportPanel() {
     }
   };
 
+  const handleDragOver = (e) => {
+    e.preventDefault();
+    setIsDragging(true);
+  };
+
+  const handleDragLeave = (e) => {
+    // Évite de désactiver l'état lorsqu'on passe
+    // simplement sur un élément enfant.
+    if (!e.currentTarget.contains(e.relatedTarget)) {
+      setIsDragging(false);
+    }
+  };
+
+  const handleDrop = (e) => {
+    e.preventDefault();
+    setIsDragging(false);
+
+    const droppedFile = e.dataTransfer.files[0];
+
+    if (droppedFile) {
+      setFile(droppedFile);
+    }
+  };
+
   const canImport = file && !loading;
 
   const submit = async (event) => {
@@ -126,12 +151,29 @@ export default function ImportPanel() {
       </p>
 
       <form className="import-form" onSubmit={submit}>
-        <label className="field field-file">
-          <span className="field-label">Fichier à encoder (512 Ko maximum)</span>
+        <label
+          className={`field field-file drop-zone ${isDragging ? 'is-dragging' : ''}`}
+          onDragOver={handleDragOver}
+          onDragLeave={handleDragLeave}
+          onDrop={handleDrop}
+        >
+          <span className="field-label">
+            Fichier à encoder (512 Ko maximum)
+          </span>
+
+          <span className="drop-zone-message">
+            {isDragging
+              ? 'Déposez votre fichier ici !'
+              : 'Glissez-déposez un fichier ici ou cliquez pour parcourir'}
+          </span>
+
           <input
             type="file"
-            onChange={(e) => setFile(e.target.files.length > 0 ? e.target.files[0] : null)}
+            onChange={(e) =>
+              setFile(e.target.files.length > 0 ? e.target.files[0] : null)
+            }
           />
+
           {file && (
             <span className="file-meta">
               {file.name} — {formatBytes(file.size)}

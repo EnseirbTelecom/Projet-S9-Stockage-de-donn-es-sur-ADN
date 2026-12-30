@@ -6,8 +6,29 @@ const KIND_LABELS = {
   dna: 'Séquence ADN',
 };
 
+const STEP_PURPOSE = {
+  source: 'Conserver le point de départ pour pouvoir comparer le message final.',
+  bits: 'Représenter le texte sous une forme que les encodeurs ADN peuvent traiter.',
+  encode: 'Transformer les bits en symboles A, T, C et G.',
+  protect: 'Ajouter une redondance pour faciliter la correction des altérations.',
+  channel: 'Simuler les altérations possibles lors de la transmission ou de la lecture.',
+  restore: 'Utiliser la redondance pour restaurer les bases altérées.',
+  decode: 'Reconvertir la séquence ADN en bits exploitables.',
+  result: 'Vérifier si le message reconstruit est identique à l’original.',
+};
+
+const ERROR_TYPE_LABELS = {
+  insertion: 'Insertion',
+  deletion: 'Suppression',
+  substitution: 'Substitution',
+};
+
 function indexList(items, key = 'index') {
-  return new Set(items.map((item) => item[key]));
+  return new Set((items ?? []).map((item) => item[key]));
+}
+
+function countLabel(count, singular, plural) {
+  return `${count} ${count === 1 ? singular : plural}`;
 }
 
 function ErrorTable({ items, columns, emptyText }) {
@@ -16,130 +37,149 @@ function ErrorTable({ items, columns, emptyText }) {
   }
 
   return (
-    <table className="detail-table">
-      <thead>
-        <tr>
-          {columns.map((col) => (
-            <th key={col.key}>{col.label}</th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        {items.map((item, i) => (
-          <tr key={i}>
+    <div className="table-scroll">
+      <table className="detail-table">
+        <thead>
+          <tr>
             {columns.map((col) => (
-              <td key={col.key}>{col.format(item)}</td>
+              <th key={col.key} scope="col">{col.label}</th>
             ))}
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {items.map((item, i) => (
+            <tr key={i}>
+              {columns.map((col) => (
+                <td key={col.key} data-label={col.label}>{col.format(item)}</td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
-export default function StepDetail({ step }) {
+export default function StepDetail({ step, index = 0, total = 1 }) {
   const isChannel = step.id === 'channel';
   const isRestore = step.id === 'restore';
+  const errors = step.errors ?? [];
+  const corrections = step.corrections ?? [];
+  const inputKind = step.input_kind || step.kind;
+  const outputKind = step.output_kind || step.kind;
 
-  const outputMarked =
-    isChannel ? indexList(step.errors || []) : new Set();
-  const inputMarked =
-    isRestore ? indexList(step.corrections || []) : new Set();
-
-  const positionsOf = (items) =>
-    items.map((e) => e.index + 1).join(', ');
-
+  const outputMarked = isChannel ? indexList(errors) : new Set();
+  const inputMarked = isRestore ? indexList(corrections) : new Set();
   const sameData = step.input === step.output;
+  const purpose = STEP_PURPOSE[step.id] ?? 'Observer comment cette étape transforme les données.';
 
   return (
-    <section className="card step-detail">
+    <section className="card step-detail" aria-label={`Détail de l’étape ${step.label}`}>
       <header className="step-detail-header">
         <div>
-          <h2>Étape {step.label}</h2>
-          <p className="step-description">{step.description}</p>
+          <p className="step-kicker">Étape {index + 1} sur {total}</p>
+          <h2>{step.label}</h2>
         </div>
         <div className="step-badges">
-          {step.strategy && <span className="badge">{step.strategy}</span>}
+          {step.strategy && <span className="badge">Stratégie : {step.strategy}</span>}
           {isChannel && (
-            <span className={`badge ${step.errors.length > 0 ? 'badge-error' : 'badge-ok'}`}>
-              {step.errors.length} erreur{step.errors.length > 1 ? 's' : ''} injectée{step.errors.length > 1 ? 's' : ''}
+            <span className={`badge ${errors.length > 0 ? 'badge-error' : 'badge-ok'}`}>
+              {countLabel(errors.length, 'altération', 'altérations')}
             </span>
           )}
           {isRestore && (
-            <span className={`badge ${step.corrections.length > 0 ? 'badge-ok' : 'badge-neutral'}`}>
-              {step.corrections.length} base{step.corrections.length > 1 ? 's' : ''} corrigée{step.corrections.length > 1 ? 's' : ''}
+            <span className={`badge ${corrections.length > 0 ? 'badge-ok' : 'badge-neutral'}`}>
+              {countLabel(corrections.length, 'base corrigée', 'bases corrigées')}
             </span>
           )}
         </div>
       </header>
 
+      <div className="step-explainer">
+        <div>
+          <h3>Entrée</h3>
+          <p>{KIND_LABELS[inputKind] || inputKind || 'Données'}</p>
+        </div>
+        <div>
+          <h3>Opération</h3>
+          <p>{step.description}</p>
+        </div>
+        <div>
+          <h3>Sortie</h3>
+          <p>{KIND_LABELS[outputKind] || outputKind || 'Données'}</p>
+        </div>
+      </div>
+      <p className="step-purpose">
+        <strong>Pourquoi cette étape ?</strong> {purpose}
+      </p>
+
       <div className={`step-data-grid ${sameData ? 'single' : ''}`}>
         <div className="data-panel">
           <h3>
-            Données d'entrée <span className="data-kind">({KIND_LABELS[step.input_kind || step.kind]})</span>
+            Données d'entrée <span className="data-kind">({KIND_LABELS[inputKind] || inputKind})</span>
           </h3>
           <StepData
-            kind={step.input_kind || step.kind}
+            kind={inputKind}
             value={step.input}
             markedIndices={inputMarked}
             markType="corrected"
           />
-          <DataLegend kind={step.input_kind || step.kind} />
+          <DataLegend kind={inputKind} />
         </div>
 
         {!sameData && (
           <div className="data-panel">
             <h3>
-              Données de sortie <span className="data-kind">({KIND_LABELS[step.output_kind || step.kind]})</span>
+              Données de sortie <span className="data-kind">({KIND_LABELS[outputKind] || outputKind})</span>
             </h3>
             <StepData
-              kind={step.output_kind || step.kind}
+              kind={outputKind}
               value={step.output}
               markedIndices={outputMarked}
               markType="error"
             />
+            {outputKind !== inputKind && <DataLegend kind={outputKind} />}
           </div>
         )}
       </div>
+      {sameData && (
+        <p className="same-data-note">Entrée et sortie sont identiques à cette étape.</p>
+      )}
 
-      {isChannel && step.errors.length > 0 && (
+      {isChannel && (
         <div className="event-section">
-          <h4>Substitutions introduites par le canal</h4>
+          <h4>Altérations introduites par le canal</h4>
           <ErrorTable
-            items={step.errors}
+            items={errors}
             columns={[
               { key: 'pos', label: 'Position', format: (e) => e.index + 1 },
-              { key: 'original', label: 'Base émise', format: (e) => e.original },
-              { key: 'received', label: 'Base reçue', format: (e) => e.received },
+              {
+                key: 'type',
+                label: 'Type',
+                format: (e) => e.type ? ERROR_TYPE_LABELS[e.type] ?? e.type : 'Substitution',
+              },
+              { key: 'original', label: 'Émise', format: (e) => e.original || '(vide)' },
+              { key: 'received', label: 'Reçue', format: (e) => e.received || '(vide)' },
             ]}
-            emptyText="Le canal n'a introduit aucune erreur : la séquence transmise est identique à la séquence émise."
+            emptyText="Aucune altération n’a été introduite : la séquence reçue est identique à la séquence émise."
           />
         </div>
       )}
 
       {isRestore && (
         <div className="event-section">
-          <h4>Corrections appliquées par vote majoritaire</h4>
-          {step.corrections.length > 0 ? (
-            <ErrorTable
-              items={step.corrections}
-              columns={[
-                { key: 'block', label: 'Bloc', format: (e) => e.block + 1 },
-                { key: 'pos', label: 'Position', format: (e) => e.index + 1 },
-                { key: 'received', label: 'Base reçue', format: (e) => e.received },
-                { key: 'corrected', label: 'Base restaurée', format: (e) => e.corrected },
-              ]}
-            />
-          ) : (
-            <p className="empty-note">
-              Aucune correction nécessaire : chaque triplet répété était complet et cohérent.
-            </p>
-          )}
+          <h4>Corrections appliquées par la protection</h4>
+          <ErrorTable
+            items={corrections}
+            columns={[
+              { key: 'block', label: 'Bloc', format: (e) => e.block + 1 },
+              { key: 'pos', label: 'Position', format: (e) => e.index + 1 },
+              { key: 'received', label: 'Reçue', format: (e) => e.received || '(vide)' },
+              { key: 'corrected', label: 'Restaurée', format: (e) => e.corrected || '(vide)' },
+            ]}
+            emptyText="Aucune correction n’a été nécessaire pour cette séquence."
+          />
         </div>
-      )}
-
-      {isChannel && step.errors.length > 0 && (
-        <p className="position-note">Positions concernées : {positionsOf(step.errors)}</p>
       )}
     </section>
   );

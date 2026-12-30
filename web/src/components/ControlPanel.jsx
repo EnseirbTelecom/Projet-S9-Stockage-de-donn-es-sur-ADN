@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { DnaBlock } from './DataViews';
 
 const SAMPLE_MESSAGES = ['Bonjour, monde !', 'ADN vs SILICIUM', 'Projet S9', 'ATCG-2024'];
@@ -54,6 +54,10 @@ export default function ControlPanel({ catalog, onRun, loading, result }) {
   const [encoder, setEncoder] = useState('');
   const [decoder, setDecoder] = useState('');
   const [channel, setChannel] = useState('');
+  const [advancedOpen, setAdvancedOpen] = useState(false);
+  const advancedId = useId();
+  const channelErrorId = useId();
+  const messageId = useId();
 
   // Sélection par défaut : première implémentation du catalogue
   useEffect(() => {
@@ -104,37 +108,41 @@ export default function ControlPanel({ catalog, onRun, loading, result }) {
   };
 
   return (
-    <form className="card control-panel" onSubmit={submit}>
+    <form className="card control-panel" onSubmit={submit} aria-label="Configuration de la simulation">
       <section className="control-section">
-        <h3>Message au départ</h3>
-        <label className="field field-message">
-          <span className="field-label">Texte à encoder (max 64 caractères)</span>
+        <h3>Message à transmettre</h3>
+        <div className="field field-message">
+          <label className="field-label" htmlFor={messageId}>Texte à encoder (max 64 caractères)</label>
           <textarea
+            id={messageId}
             value={message}
             maxLength={64}
             rows={2}
             onChange={(e) => setMessage(e.target.value)}
-            placeholder="Saisir le message..."
+            placeholder="Saisir un message..."
           />
           <span className="message-samples">
-            Exemples :
+            <span>Exemples :</span>
             {SAMPLE_MESSAGES.map((sample) => (
               <button key={sample} type="button" className="sample-btn" onClick={() => setMessage(sample)}>
                 {sample}
               </button>
             ))}
           </span>
-        </label>
+        </div>
       </section>
 
       <section className="control-section">
-        <h3>Encodage et protection</h3>
+        <div className="control-section-heading">
+          <h3>Canal et protection</h3>
+          <p className="control-note">Choisissez le modèle d’altération et le mécanisme de correction.</p>
+        </div>
         <div className="controls-inline">
           <StrategySelect
-            label="Conversion : Binaire -> ADN"
-            items={catalog?.encoder}
-            value={encoder}
-            onChange={setEncoder}
+            label="Canal de transmission"
+            items={catalog?.channel}
+            value={channel}
+            onChange={setChannel}
           />
           <label className="field field-strategy">
             <span className="field-label">Protection</span>
@@ -155,6 +163,72 @@ export default function ControlPanel({ catalog, onRun, loading, result }) {
               ))}
             </select>
           </label>
+        </div>
+
+        {Object.entries(selectedChannel?.parameters ?? {}).some(([name]) => name !== 'seed') && (
+          <div className="channel-parameters">
+            <span className="field-label">Paramètres du canal</span>
+            <div className="controls-inline">
+              {Object.entries(selectedChannel?.parameters ?? {})
+                .filter(([name]) => name !== 'seed')
+                .map(([name, parameter]) => (
+                  <label className="field field-parameter" key={name}>
+                    <span className="field-label">{parameter.label ?? name}</span>
+                    <input
+                      type="number"
+                      min={parameter.min}
+                      max={parameter.max}
+                      step={parameter.type === 'integer' ? 1 : 0.01}
+                      value={channelParameters[name] ?? parameter.default ?? ''}
+                      aria-describedby={!validChannelParameters ? channelErrorId : undefined}
+                      onChange={(event) => setChannelParameters((current) => ({
+                        ...current,
+                        [name]: Number(event.target.value),
+                      }))}
+                    />
+                  </label>
+                ))}
+            </div>
+          </div>
+        )}
+
+        {!validChannelParameters && (
+          <span id={channelErrorId} className="field-validation" role="alert">
+            La somme de pts, pi et pd ne doit pas dépasser 1.
+          </span>
+        )}
+      </section>
+
+      <button
+        type="button"
+        className="advanced-toggle"
+        aria-expanded={advancedOpen}
+        aria-controls={advancedId}
+        onClick={() => setAdvancedOpen((open) => !open)}
+      >
+        <span>Paramètres avancés</span>
+        <span className="advanced-toggle-label">{advancedOpen ? 'Masquer' : 'Afficher'}</span>
+      </button>
+
+      <section
+        id={advancedId}
+        className="advanced-options"
+        aria-label="Paramètres avancés"
+        hidden={!advancedOpen}
+      >
+        <div className="controls-inline">
+          <StrategySelect
+            label="Conversion : binaire -> ADN"
+            items={catalog?.encoder}
+            value={encoder}
+            onChange={setEncoder}
+          />
+          <StrategySelect
+            label="Conversion : ADN -> binaire"
+            items={catalog?.decoder}
+            value={decoder}
+            onChange={setDecoder}
+          />
           <label className="field field-seed">
             <span className="field-label">Graine aléatoire (reproductibilité)</span>
             <input
@@ -165,15 +239,19 @@ export default function ControlPanel({ catalog, onRun, loading, result }) {
             />
           </label>
         </div>
+        <p className="control-note">
+          Réutiliser la graine et les mêmes paramètres permet de reproduire les erreurs du canal.
+        </p>
       </section>
 
-      <section className="control-section">
-        <h3>Fichier ADN</h3>
-        <p className="control-note">
-          Séquence encodée (avec sa protection le cas échéant), téléchargeable comme depuis
-          l'accueil — elle n'est pas enregistrée en base de données.
-        </p>
-        {sequence ? (
+      {sequence && (
+        <section className="control-section dna-output-section">
+          <div className="control-section-heading">
+            <h3>Fichier ADN généré</h3>
+            <p className="control-note">
+              Séquence encodée, avec sa protection le cas échéant. Elle n’est pas enregistrée en base de données.
+            </p>
+          </div>
           <div className="dna-download">
             <DnaBlock value={sequence} />
             <button
@@ -184,61 +262,17 @@ export default function ControlPanel({ catalog, onRun, loading, result }) {
               Télécharger le fichier ADN
             </button>
           </div>
-        ) : (
-          <p className="control-note">
-            Lancez une transmission pour générer la séquence ADN.
-          </p>
-        )}
-      </section>
+        </section>
+      )}
 
-      <section className="control-section">
-        <h3>Canal de transmission et décodage</h3>
-        <div className="controls-inline">
-          <StrategySelect
-            label="Canal de transmission"
-            items={catalog?.channel}
-            value={channel}
-            onChange={setChannel}
-          />
-          <StrategySelect
-            label="Conversion : ADN -> Binaire"
-            items={catalog?.decoder}
-            value={decoder}
-            onChange={setDecoder}
-          />
-        </div>
-
-        <div className="controls-inline">
-          {Object.entries(selectedChannel?.parameters ?? {})
-            .filter(([name]) => name !== 'seed')
-            .map(([name, parameter]) => (
-              <label className="field field-parameter" key={name}>
-                <span className="field-label">{parameter.label ?? name}</span>
-                <input
-                  type="number"
-                  min={parameter.min}
-                  max={parameter.max}
-                  step={parameter.type === 'integer' ? 1 : 0.01}
-                  value={channelParameters[name] ?? parameter.default ?? ''}
-                  onChange={(event) => setChannelParameters((current) => ({
-                    ...current,
-                    [name]: Number(event.target.value),
-                  }))}
-                />
-              </label>
-            ))}
-        </div>
-
-        {!validChannelParameters && (
-          <span className="field-validation" role="alert">
-            La somme de pts, pi et pd ne doit pas dépasser 1.
-          </span>
-        )}
-
-        <button type="submit" className="btn-primary" disabled={!canRun}>
-          {loading ? 'Transmission en cours...' : 'Lancer la transmission'}
+      <div className="config-submit">
+        <button type="submit" className="btn-primary config-submit-button" disabled={!canRun}>
+          {loading ? 'Simulation en cours...' : 'Lancer la simulation'}
         </button>
-      </section>
+        <p className="control-note">
+          Vous pourrez ensuite observer chaque transformation étape par étape.
+        </p>
+      </div>
     </form>
   );
 }

@@ -60,7 +60,29 @@ export default function DemoPage({ catalog }) {
     }
   };
 
-  const isComplete = result && currentStep >= result.steps.length - 1;
+  const isComplete = Boolean(result && currentStep >= result.steps.length - 1);
+  const statusState = error
+    ? 'error'
+    : loading
+      ? 'loading'
+      : result
+        ? isComplete
+          ? 'complete'
+          : playing
+            ? 'playing'
+            : 'ready'
+        : 'idle';
+  const statusLabel = error
+    ? 'Erreur de simulation'
+    : loading
+      ? 'Transmission en cours'
+      : result
+        ? isComplete
+          ? 'Simulation terminée'
+          : playing
+            ? 'Lecture en cours'
+            : 'Simulation prête'
+        : 'En attente';
 
   useEffect(() => {
     if (!playing || !result) return undefined;
@@ -89,84 +111,159 @@ export default function DemoPage({ catalog }) {
     }
   };
 
+  const scrollToConfiguration = () => {
+    const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+    document.getElementById('configuration-demo')?.scrollIntoView({
+      behavior: reduceMotion ? 'auto' : 'smooth',
+      block: 'start',
+    });
+  };
+
   return (
     <>
-      <ControlPanel catalog={catalog} onRun={start} loading={loading} result={result} />
-
-      {error && <div className="banner banner-error">{error}</div>}
-
-      {result && (
-        <>
-          <section className="card pipeline-card">
-            <Pipeline steps={result.steps} current={currentStep} onSelect={goTo} />
-
-            <div className="player-controls">
-              <button type="button" className="btn-secondary" onClick={() => goTo(0)} disabled={loading}>
-                Revenir au début
-              </button>
-              <button type="button" className="btn-secondary" onClick={() => goTo(currentStep - 1)} disabled={currentStep === 0}>
-                Étape précédente
-              </button>
-              <button type="button" className="btn-primary btn-play" onClick={togglePlay}>
-                {isComplete ? 'Rejouer la transmission' : playing ? 'Pause' : 'Lecture'}
-              </button>
-              <button
-                type="button"
-                className="btn-secondary"
-                onClick={() => goTo(currentStep + 1)}
-                disabled={isComplete}
-              >
-                Étape suivante
-              </button>
-              <span className="progress-note">
-                Étape {currentStep + 1} / {result.steps.length}
-              </span>
-            </div>
-          </section>
-
-          <StepDetail step={result.steps[currentStep]} />
-
-          {isComplete && <SummaryPanel result={result} />}
-        </>
-      )}
-
-      {!result && !error && (
-        <section className="card intro-card">
-          <h2>Comment fonctionne la démonstration</h2>
-          <ol className="intro-list">
-            <li>Saisir un message puis lancer la transmission : celui-ci est converti en bits (UTF-8).</li>
-            <li>Le block de conversion <code>gray</code> transforme chaque bit en base azotée selon le mapping suivant : 00 → A, 01 → T, 11 → C et 10 → G.</li>
-            <li>Si la protection est activée, chaque base est répliquée trois fois avant transmission.</li>
-            <li>Le canal introduit un taux d'erreurs configurable (substitutions de bases, comme lors du séquençage).</li>
-            <li>À la réception, le vote majoritaire corrige les bases altérées, puis la séquence est décodée et le message reconstruit.</li>
-            <li>Chaque étape est visualisées en détail : cliquez sur un nœud du pipeline ou laissez l'animation se dérouler.</li>
-          </ol>
-        </section>
-      )}
-
-      <section className="card architecture-card">
-        <h2>Architecture logicielle</h2>
-        <p className="architecture-intro">
-          Chaque composant de la chaîne suit la même architecture : une classe abstraite définissant le
-          contrat, un wrapper offrant une interface homogène, et une ou plusieurs implémentations
-          concrètes testables indépendamment via les endpoints de l'API.
-        </p>
-        <div className="architecture-grid">
-          {ARCHITECTURE.map((group) => (
-            <div className="arch-group" key={group.role}>
-              <h3>{group.role}</h3>
-              <ul>
-                {group.items.map(([name, desc]) => (
-                  <li key={name}>
-                    <strong>{name}</strong>
-                    <span>{desc}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
+      <section className="demo-hero" aria-labelledby="demo-title">
+        <div className="demo-hero-content">
+          <p className="demo-eyebrow">Démonstration pédagogique</p>
+          <h2 id="demo-title">Simuler la transmission de données sur ADN</h2>
+          <p className="demo-hero-description">
+            Découvrez comment un message numérique devient une séquence de bases, traverse un canal
+            bruité, puis est reconstruit à la réception. Cette simulation ne stocke pas de fichier.
+          </p>
+          <div className="demo-hero-steps" aria-label="Les trois temps de la simulation">
+            <span>Encodage</span>
+            <span>Transmission</span>
+            <span>Correction</span>
+          </div>
+          <button type="button" className="btn-primary demo-hero-cta" onClick={scrollToConfiguration}>
+            Configurer la simulation
+          </button>
+        </div>
+        <div className="demo-status" data-state={statusState} role="status" aria-live="polite">
+          <span className="demo-status-dot" aria-hidden="true" />
+          {statusLabel}
         </div>
       </section>
+
+      <section id="configuration-demo" className="demo-section" aria-labelledby="configuration-title">
+        <div className="demo-section-heading">
+          <span className="demo-section-number" aria-hidden="true">01</span>
+          <div>
+            <h2 id="configuration-title">Configurer la simulation</h2>
+            <p>Choisissez un message et les conditions de transmission avant de lancer l’expérience.</p>
+          </div>
+        </div>
+        <ControlPanel catalog={catalog} onRun={start} loading={loading} result={result} />
+      </section>
+
+      {error && <div className="banner banner-error" role="alert">{error}</div>}
+
+      <section id="observation-demo" className="demo-section" aria-labelledby="observation-title">
+        <div className="demo-section-heading">
+          <span className="demo-section-number" aria-hidden="true">02</span>
+          <div>
+            <h2 id="observation-title">Observer la transmission</h2>
+            <p>Parcourez les étapes et comparez les données avant et après chaque transformation.</p>
+          </div>
+        </div>
+
+        {result ? (
+          <>
+            <section className="card pipeline-card" aria-label="Étapes de la transmission">
+              <Pipeline steps={result.steps} current={currentStep} onSelect={goTo} />
+
+              <div className="player-controls" role="group" aria-label="Commandes de lecture">
+                <button type="button" className="btn-secondary" onClick={() => goTo(0)} disabled={loading}>
+                  Revenir au début
+                </button>
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  onClick={() => goTo(currentStep - 1)}
+                  disabled={currentStep === 0}
+                >
+                  Étape précédente
+                </button>
+                <button type="button" className="btn-primary btn-play" onClick={togglePlay}>
+                  {isComplete ? "Revoir l'animation" : playing ? 'Pause' : 'Lecture'}
+                </button>
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  onClick={() => goTo(currentStep + 1)}
+                  disabled={isComplete}
+                >
+                  Étape suivante
+                </button>
+                <span className="progress-note" aria-live="polite">
+                  Étape {currentStep + 1} / {result.steps.length}
+                </span>
+              </div>
+            </section>
+
+            <StepDetail
+              step={result.steps[currentStep]}
+              index={currentStep}
+              total={result.steps.length}
+            />
+          </>
+        ) : (
+          <div className="demo-empty-state">
+            <p>
+              {loading
+                ? 'La simulation est en cours de préparation.'
+                : 'Lancez la simulation pour découvrir chaque transformation étape par étape.'}
+            </p>
+          </div>
+        )}
+      </section>
+
+      <section id="analysis-demo" className="demo-section" aria-labelledby="analysis-title">
+        <div className="demo-section-heading">
+          <span className="demo-section-number" aria-hidden="true">03</span>
+          <div>
+            <h2 id="analysis-title">Analyser les résultats</h2>
+            <p>Comparez le message initial et le message reconstruit, puis consultez les statistiques.</p>
+          </div>
+        </div>
+        {isComplete ? (
+          <SummaryPanel result={result} />
+        ) : (
+          <div className="demo-empty-state">
+            <p>Le bilan de la transmission apparaîtra à la fin de l’observation.</p>
+          </div>
+        )}
+      </section>
+
+      <details className="card architecture-card demo-architecture">
+        <summary className="architecture-summary">
+          <span className="architecture-title">Architecture logicielle</span>
+          <span className="architecture-summary-note">
+            Classes abstraites, wrappers et implémentations
+          </span>
+        </summary>
+        <div className="architecture-content">
+          <p className="architecture-intro">
+            Chaque composant de la chaîne suit la même architecture : une classe abstraite définissant le
+            contrat, un wrapper offrant une interface homogène, et une ou plusieurs implémentations
+            concrètes testables indépendamment via les endpoints de l'API.
+          </p>
+          <div className="architecture-grid">
+            {ARCHITECTURE.map((group) => (
+              <div className="arch-group" key={group.role}>
+                <h3>{group.role}</h3>
+                <ul>
+                  {group.items.map(([name, desc]) => (
+                    <li key={name}>
+                      <strong>{name}</strong>
+                      <span>{desc}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+        </div>
+      </details>
     </>
   );
 }

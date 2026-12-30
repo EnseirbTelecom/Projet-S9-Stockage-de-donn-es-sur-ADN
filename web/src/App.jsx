@@ -41,11 +41,12 @@ export default function App() {
         <h1>Stockage de données sur ADN</h1>
         <p>Dépôt de fichiers encodés en ADN — et démonstration de la chaîne de transmission complète</p>
 
-        <nav className="site-nav">
+        <nav className="site-nav" aria-label="Navigation principale">
           <button
             type="button"
             className={`nav-btn ${page === 'home' ? 'nav-btn-active' : ''}`}
             onClick={() => goTo('home')}
+            aria-current={page === 'home' ? 'page' : undefined}
           >
             Accueil · Dépôt ADN
           </button>
@@ -53,6 +54,7 @@ export default function App() {
             type="button"
             className={`nav-btn ${page === 'demo' ? 'nav-btn-active' : ''}`}
             onClick={() => goTo('demo')}
+            aria-current={page === 'demo' ? 'page' : undefined}
           >
             Chaîne de transmission
           </button>

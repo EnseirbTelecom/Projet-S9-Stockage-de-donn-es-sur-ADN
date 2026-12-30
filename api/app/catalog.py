@@ -39,8 +39,8 @@ REGISTRY = {
         "substitution": SubstitutionChannel
     },
     "protection": {
-        "replication": ReplicationProtection,
         "bcjr_ldpc": BcjrLdpcProtection,
+        "replication": ReplicationProtection,
     },
 }
 
